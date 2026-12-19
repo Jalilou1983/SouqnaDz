@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Souqna DZ Marketplace
  * Description: سوق إعلانات جزائري مع أدلة رقمية وإحالات ومتابعة حالة الإعلان.
- * Version: 1.0.5
+ * Version: 1.0.6
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Text Domain: souqna-dz
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('SOUQNA_DZ_VERSION', '1.0.5');
+define('SOUQNA_DZ_VERSION', '1.0.6');
 define('SOUQNA_DZ_FILE', __FILE__);
 define('SOUQNA_DZ_DIR', plugin_dir_path(__FILE__));
 define('SOUQNA_DZ_URL', plugin_dir_url(__FILE__));
@@ -97,6 +97,56 @@ function souqna_dz_use_full_template($template) {
     return $template;
 }
 add_filter('template_include', 'souqna_dz_use_full_template', 99);
+
+function souqna_dz_is_front_template() {
+    return is_singular('page') && get_page_template_slug(get_queried_object_id()) === 'souqna-dz-full.php';
+}
+
+function souqna_dz_document_title($title) {
+    if (souqna_dz_is_front_template()) {
+        return 'سوقنا DZ | السوق الجزائري للإعلانات';
+    }
+    return $title;
+}
+add_filter('pre_get_document_title', 'souqna_dz_document_title', 99);
+
+function souqna_dz_document_title_parts($parts) {
+    if (souqna_dz_is_front_template()) {
+        $parts['title'] = 'سوقنا DZ';
+        $parts['site'] = 'سوقنا DZ';
+        unset($parts['tagline']);
+    }
+    return $parts;
+}
+add_filter('document_title_parts', 'souqna_dz_document_title_parts', 99);
+
+function souqna_dz_social_meta() {
+    if (!souqna_dz_is_front_template()) {
+        return;
+    }
+    $title = 'سوقنا DZ | السوق الجزائري للإعلانات المحلية';
+    $description = 'اكتشف إعلانات السيارات والعقارات والهواتف والملابس والخدمات من مختلف ولايات الجزائر، أو أضف إعلانك إلى سوقنا.';
+    $url = get_permalink(get_queried_object_id());
+    $image = SOUQNA_DZ_URL . 'assets/souqna-social.png?ver=' . rawurlencode(SOUQNA_DZ_VERSION);
+    echo '<meta property="og:locale" content="ar_DZ">' . "\n";
+    echo '<meta property="og:type" content="website">' . "\n";
+    echo '<meta property="og:site_name" content="سوقنا DZ">' . "\n";
+    echo '<meta property="og:title" content="' . esc_attr($title) . '">' . "\n";
+    echo '<meta property="og:description" content="' . esc_attr($description) . '">' . "\n";
+    echo '<meta property="og:url" content="' . esc_url($url) . '">' . "\n";
+    echo '<meta property="og:image" content="' . esc_url($image) . '">' . "\n";
+    echo '<meta property="og:image:secure_url" content="' . esc_url($image) . '">' . "\n";
+    echo '<meta property="og:image:type" content="image/png">' . "\n";
+    echo '<meta property="og:image:width" content="1200">' . "\n";
+    echo '<meta property="og:image:height" content="630">' . "\n";
+    echo '<meta property="og:image:alt" content="سوقنا DZ، سوق الإعلانات الجزائري">' . "\n";
+    echo '<meta name="description" content="' . esc_attr($description) . '">' . "\n";
+    echo '<meta name="twitter:card" content="summary_large_image">' . "\n";
+    echo '<meta name="twitter:title" content="' . esc_attr($title) . '">' . "\n";
+    echo '<meta name="twitter:description" content="' . esc_attr($description) . '">' . "\n";
+    echo '<meta name="twitter:image" content="' . esc_url($image) . '">' . "\n";
+}
+add_action('wp_head', 'souqna_dz_social_meta', 1);
 
 function souqna_dz_enqueue_assets() {
     if (!is_singular()) {
