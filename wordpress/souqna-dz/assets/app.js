@@ -9,7 +9,7 @@
   let query = '';
   let wilaya = '';
   const $ = selector => root.querySelector(selector);
-  const iconFor = name => ({'سيارات':'🚗','عقارات':'🏡','هواتف':'📱','إلكترونيات':'💻','منزل':'🛋️','وظائف':'💼','أخرى':'✨'}[name] || '✨');
+  const iconFor = name => ({'سيارات و مركبات':'🚗','عقارات':'🏡','قطع غيار':'⚙️','هواتف و أكسسوارات':'📱','إعلام آلي':'💻','أجهزة إلكترونية':'📺','ملابس و موضة':'👕','صحة و جمال':'💄','أثاث و منزل':'🛋️','تسلية و ترفيه':'🎮','رياضة':'⚽','عروض و طلبات العمل':'💼','معدات و مواد':'🧰','مواد غذائية':'🥬','سياحة و سفر':'✈️','خدمات':'🛠️','أخرى':'✨'}[name] || '✨');
 
   function renderCategories() {
     const target = $('#sq-category-grid');
@@ -70,8 +70,8 @@
         media.textContent = iconFor(ad.category);
       }
       const badge = document.createElement('span');
-      badge.className = 'sq-ad-badge';
-      badge.textContent = ad.category;
+      badge.className = `sq-ad-badge${ad.demo ? ' demo' : ''}`;
+      badge.textContent = ad.demo ? 'مثال توضيحي' : ad.category;
       media.append(badge);
       const body = document.createElement('div');
       body.className = 'sq-listing-body';
@@ -99,6 +99,8 @@
     const filter = event.target.closest('[data-category]');
     if (!filter || !root.contains(filter)) return;
     category = filter.dataset.category;
+    const categorySelect = $('#sq-category-select');
+    if (categorySelect) categorySelect.value = category;
     renderCategories();
     renderFilters();
     renderAds();
@@ -109,7 +111,10 @@
   if (searchForm) searchForm.addEventListener('submit', event => {
     event.preventDefault();
     query = $('#sq-query').value;
+    category = $('#sq-category-select').value;
     wilaya = $('#sq-wilaya').value;
+    renderCategories();
+    renderFilters();
     renderAds();
     $('#listings').scrollIntoView({behavior: 'smooth'});
   });

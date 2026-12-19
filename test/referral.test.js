@@ -58,7 +58,7 @@ async function submit(base, title, phone, referral = '') {
   return fetch(`${base}/api/ads`, {
     method: 'POST',
     headers: {'content-type': 'application/json'},
-    body: JSON.stringify({title, description: 'حالة جيدة ومعلومات واضحة', price: 25000, category: 'سيارات', wilaya: 'تلمسان', phone, images: [], consent: true, referral})
+    body: JSON.stringify({title, description: 'حالة جيدة ومعلومات واضحة', price: 25000, category: 'سيارات و مركبات', wilaya: 'تلمسان', phone, images: [], consent: true, referral})
   });
 }
 
