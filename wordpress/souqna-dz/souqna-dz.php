@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Souqna DZ Marketplace
  * Description: سوق إعلانات جزائري مع أدلة رقمية وإحالات ومتابعة حالة الإعلان.
- * Version: 1.0.6
+ * Version: 1.0.7
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Text Domain: souqna-dz
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('SOUQNA_DZ_VERSION', '1.0.6');
+define('SOUQNA_DZ_VERSION', '1.0.7');
 define('SOUQNA_DZ_FILE', __FILE__);
 define('SOUQNA_DZ_DIR', plugin_dir_path(__FILE__));
 define('SOUQNA_DZ_URL', plugin_dir_url(__FILE__));
@@ -575,6 +575,200 @@ function souqna_dz_admin_column_content($column, $post_id) {
     }
 }
 add_action('manage_souqna_ad_posts_custom_column', 'souqna_dz_admin_column_content', 10, 2);
+
+
+function souqna_dz_register_import_page() {
+    add_submenu_page('edit.php?post_type=souqna_ad', 'استيراد الإعلانات من CSV', 'استيراد CSV', 'manage_options', 'souqna-dz-import', 'souqna_dz_import_page');
+}
+add_action('admin_menu', 'souqna_dz_register_import_page');
+
+function souqna_dz_import_result_key() {
+    return 'souqna_dz_csv_result_' . get_current_user_id();
+}
+
+function souqna_dz_import_redirect($result) {
+    set_transient(souqna_dz_import_result_key(), $result, 5 * MINUTE_IN_SECONDS);
+    wp_safe_redirect(admin_url('edit.php?post_type=souqna_ad&page=souqna-dz-import'));
+    exit;
+}
+
+function souqna_dz_import_page() {
+    if (!current_user_can('manage_options')) {
+        return;
+    }
+    $result = get_transient(souqna_dz_import_result_key());
+    if ($result) {
+        delete_transient(souqna_dz_import_result_key());
+        $class = !empty($result['ok']) ? 'notice-success' : 'notice-error';
+        echo '<div class="notice ' . esc_attr($class) . '"><p>' . esc_html($result['message']) . '</p>';
+        if (!empty($result['errors'])) {
+            echo '<ul>';
+            foreach ($result['errors'] as $error) {
+                echo '<li>' . esc_html($error) . '</li>';
+            }
+            echo '</ul>';
+        }
+        echo '</div>';
+    }
+    $template_url = wp_nonce_url(admin_url('admin-post.php?action=souqna_dz_download_csv_template'), 'souqna_dz_download_csv_template');
+    echo '<div class="wrap"><h1>استيراد الإعلانات من CSV</h1>';
+    echo '<p>ارفع ملف CSV بترميز UTF-8. الأعمدة المطلوبة: <code>title,description,price,category,wilaya,phone</code>. يجب كتابة القسم والولاية كما يظهران في الموقع. يمكنك تنزيل قالب فارغ للبدء.</p>';
+    echo '<p><a class="button" href="' . esc_url($template_url) . '">تنزيل قالب CSV</a> الحد الأقصى 2 ميغابايت و200 إعلان لكل مرة. لا يدعم الاستيراد الصور أو الفيديو حالياً.</p>';
+    echo '<details><summary>الأقسام والولايات المقبولة</summary><p><strong>الأقسام:</strong> ' . esc_html(implode('، ', souqna_dz_categories())) . '</p><p><strong>الولايات:</strong> ' . esc_html(implode('، ', souqna_dz_wilayas())) . '</p></details>';
+    echo '<p><strong>للحماية:</strong> ستُضاف الإعلانات بحالة «قيد المراجعة» ولن تظهر للزوار قبل موافقتك. لا تستورد بيانات أو أرقام هواتف إلا إذا كان لديك إذن باستخدامها.</p>';
+    echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" enctype="multipart/form-data">';
+    wp_nonce_field('souqna_dz_import_csv');
+    echo '<input type="hidden" name="action" value="souqna_dz_import_csv">';
+    echo '<p><label for="souqna-dz-csv"><strong>اختر ملف CSV</strong></label><br><input id="souqna-dz-csv" type="file" name="souqna_csv" accept=".csv,text/csv" required></p>';
+    echo '<p><label><input type="checkbox" name="souqna_data_permission" value="1" required> أؤكد أنني مخوّل باستخدام هذه البيانات ونشر أرقام الاتصال بعد مراجعة الإعلانات.</label></p>';
+    echo '<p><button type="submit" class="button button-primary">استيراد للمراجعة</button></p></form></div>';
+}
+
+function souqna_dz_download_csv_template() {
+    if (!current_user_can('manage_options') || !check_admin_referer('souqna_dz_download_csv_template')) {
+        wp_die('غير مصرح.');
+    }
+    $path = SOUQNA_DZ_DIR . 'assets/import-template.csv';
+    if (!is_readable($path)) {
+        wp_die('تعذّر العثور على قالب CSV.');
+    }
+    nocache_headers();
+    header('Content-Type: text/csv; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="souqna-dz-import-template.csv"');
+    readfile($path);
+    exit;
+}
+add_action('admin_post_souqna_dz_download_csv_template', 'souqna_dz_download_csv_template');
+
+function souqna_dz_import_csv_action() {
+    if (!current_user_can('manage_options')) {
+        wp_die('غير مصرح.');
+    }
+    check_admin_referer('souqna_dz_import_csv');
+    if (empty($_POST['souqna_data_permission']) || empty($_FILES['souqna_csv'])) {
+        souqna_dz_import_redirect(array('ok' => false, 'message' => 'اختر ملفاً وأكد صلاحية استخدام البيانات.'));
+    }
+    $file = $_FILES['souqna_csv'];
+    if (!isset($file['error']) || (int) $file['error'] !== UPLOAD_ERR_OK || empty($file['tmp_name']) || (int) $file['size'] > 2 * MB_IN_BYTES) {
+        souqna_dz_import_redirect(array('ok' => false, 'message' => 'تعذّر قراءة الملف. تأكد أن حجمه لا يتجاوز 2 ميغابايت.'));
+    }
+    $handle = fopen($file['tmp_name'], 'rb');
+    if (!$handle) {
+        souqna_dz_import_redirect(array('ok' => false, 'message' => 'تعذّر فتح ملف CSV.'));
+    }
+    $headers = fgetcsv($handle, 1000000, ',', '"', '');
+    if (!is_array($headers)) {
+        fclose($handle);
+        souqna_dz_import_redirect(array('ok' => false, 'message' => 'الملف فارغ أو ليس CSV صالحاً.'));
+    }
+    $headers[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) $headers[0]);
+    $headers = array_map(function ($header) { return strtolower(trim((string) $header)); }, $headers);
+    $required = array('title', 'description', 'price', 'category', 'wilaya', 'phone');
+    if (array_diff($required, $headers) || count($headers) !== count(array_unique($headers))) {
+        fclose($handle);
+        souqna_dz_import_redirect(array('ok' => false, 'message' => 'أعمدة الملف غير مطابقة للقالب. نزّل القالب ولا تغيّر أسماء الأعمدة.'));
+    }
+    $column_indexes = array_flip($headers);
+    $rows = array();
+    $errors = array();
+    $seen = array();
+    $line = 1;
+    while (($values = fgetcsv($handle, 1000000, ',', '"', '')) !== false) {
+        $line++;
+        if (count($values) === 1 && trim((string) $values[0]) === '') {
+            continue;
+        }
+        if (count($rows) + count($errors) >= 200) {
+            $errors[] = 'الملف يتجاوز الحد الأقصى: 200 إعلان.';
+            break;
+        }
+        if (count($values) > count($headers)) {
+            $errors[] = 'السطر ' . $line . ': عدد الخانات لا يطابق عناوين الأعمدة.';
+            continue;
+        }
+        $values = array_pad($values, count($headers), '');
+        $record = array();
+        foreach ($required as $field) {
+            $record[$field] = isset($values[$column_indexes[$field]]) ? trim((string) $values[$column_indexes[$field]]) : '';
+        }
+        $title = sanitize_text_field($record['title']);
+        $description = sanitize_textarea_field($record['description']);
+        $price_digits = preg_replace('/[^0-9]/', '', souqna_dz_ascii_digits($record['price']));
+        $price = $price_digits === '' ? -1 : (float) $price_digits;
+        $category = sanitize_text_field($record['category']);
+        $wilaya = sanitize_text_field($record['wilaya']);
+        $phone = souqna_dz_normalize_phone($record['phone']);
+        $row_errors = array();
+        if (souqna_dz_text_length($title) < 4 || souqna_dz_text_length($title) > 120) {
+            $row_errors[] = 'العنوان يجب أن يكون بين 4 و120 حرفاً';
+        }
+        if (souqna_dz_text_length($description) > 3000) {
+            $row_errors[] = 'الوصف يتجاوز 3000 حرف';
+        }
+        if ($price < 0 || $price > 1000000000000) {
+            $row_errors[] = 'السعر غير صالح';
+        }
+        if (!in_array($category, souqna_dz_categories(), true)) {
+            $row_errors[] = 'القسم غير مطابق للقائمة';
+        }
+        if (!in_array($wilaya, souqna_dz_wilayas(), true)) {
+            $row_errors[] = 'الولاية غير مطابقة للقائمة';
+        }
+        if (!$phone) {
+            $row_errors[] = 'رقم الهاتف غير صالح';
+        }
+        $fingerprint = hash('sha256', function_exists('mb_strtolower') ? mb_strtolower($title, 'UTF-8') . '|' . $phone : strtolower($title) . '|' . $phone);
+        if (isset($seen[$fingerprint])) {
+            $row_errors[] = 'إعلان مكرر داخل الملف';
+        }
+        if ($row_errors) {
+            $errors[] = 'السطر ' . $line . ': ' . implode('، ', $row_errors) . '.';
+            continue;
+        }
+        $seen[$fingerprint] = true;
+        $rows[] = array('line' => $line, 'title' => $title, 'description' => $description, 'price' => $price_digits, 'category' => $category, 'wilaya' => $wilaya, 'phone' => $phone, 'fingerprint' => $fingerprint);
+    }
+    fclose($handle);
+    if (!$rows && !$errors) {
+        $errors[] = 'لا توجد إعلانات في الملف.';
+    }
+    foreach ($rows as $row) {
+        $duplicates = get_posts(array(
+            'post_type' => 'souqna_ad',
+            'post_status' => array('pending', 'publish', 'draft', 'private', 'future', 'souqna_rejected'),
+            'numberposts' => 1,
+            'fields' => 'ids',
+            'meta_query' => array(array('key' => '_souqna_csv_fingerprint', 'value' => $row['fingerprint'], 'compare' => '=')),
+        ));
+        if ($duplicates) {
+            $errors[] = 'السطر ' . $row['line'] . ': إعلان سبق استيراده إلى الموقع.';
+        }
+    }
+    if ($errors) {
+        souqna_dz_import_redirect(array('ok' => false, 'message' => 'لم يُستورد أي إعلان. أصلح الأخطاء ثم ارفع الملف مجدداً.', 'errors' => array_slice($errors, 0, 30)));
+    }
+    $imported = 0;
+    foreach ($rows as $row) {
+        $post_id = wp_insert_post(wp_slash(array('post_type' => 'souqna_ad', 'post_status' => 'pending', 'post_title' => $row['title'], 'post_content' => $row['description'])), true);
+        if (is_wp_error($post_id)) {
+            $errors[] = 'توقف الاستيراد بعد ' . $imported . ' إعلان بسبب خطأ في حفظ البيانات.';
+            break;
+        }
+        update_post_meta($post_id, '_souqna_price', $row['price']);
+        update_post_meta($post_id, '_souqna_category', $row['category']);
+        update_post_meta($post_id, '_souqna_wilaya', $row['wilaya']);
+        update_post_meta($post_id, '_souqna_phone', $row['phone']);
+        update_post_meta($post_id, '_souqna_images', array());
+        update_post_meta($post_id, '_souqna_video', '');
+        update_post_meta($post_id, '_souqna_csv_fingerprint', $row['fingerprint']);
+        update_post_meta($post_id, '_souqna_referral_code', wp_generate_password(16, false, false));
+        update_post_meta($post_id, '_souqna_referred_by', '');
+        $imported++;
+    }
+    $message = $errors ? 'تم استيراد ' . $imported . ' إعلان، وتوقف الاستيراد بسبب خطأ داخلي.' : 'تم استيراد ' . $imported . ' إعلاناً إلى قائمة المراجعة. لم تُنشر الإعلانات تلقائياً.';
+    souqna_dz_import_redirect(array('ok' => !$errors, 'message' => $message));
+}
+add_action('admin_post_souqna_dz_import_csv', 'souqna_dz_import_csv_action');
 
 function souqna_dz_resources() {
     return array(
