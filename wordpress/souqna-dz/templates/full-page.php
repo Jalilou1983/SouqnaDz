@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
 </head>
 <body class="souqna-standalone">
 <?php wp_body_open(); ?>
-<div id="primary" class="souqna-standalone-main">
+<div class="souqna-standalone-main">
   <?php echo do_shortcode('[souqna_dz]'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 </div>
 <?php wp_footer(); ?>
