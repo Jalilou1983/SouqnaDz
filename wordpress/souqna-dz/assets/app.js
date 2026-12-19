@@ -226,6 +226,10 @@
     };
     const inviteStatus = $('#sq-invite-status');
     $('#sq-invite-whatsapp')?.addEventListener('click', () => window.open(`https://wa.me/?text=${encodeURIComponent(inviteText())}`, '_blank', 'noopener,noreferrer'));
+    $('#sq-invite-facebook')?.addEventListener('click', () => { window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(SouqnaDZ.siteUrl)}`, '_blank', 'noopener,noreferrer'); inviteStatus.textContent='ستفتح مشاركة الرابط على Facebook؛ أضف نص الدعوة هناك.'; });
+    $('#sq-invite-telegram')?.addEventListener('click', () => window.open(`https://t.me/share/url?url=${encodeURIComponent(SouqnaDZ.siteUrl)}&text=${encodeURIComponent(inviteText().replace(SouqnaDZ.siteUrl, '').trim())}`, '_blank', 'noopener,noreferrer'));
+    $('#sq-invite-linkedin')?.addEventListener('click', () => { window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(SouqnaDZ.siteUrl)}`, '_blank', 'noopener,noreferrer'); inviteStatus.textContent='ستفتح مشاركة الرابط على LinkedIn؛ أضف نص الدعوة هناك.'; });
+    $('#sq-invite-instagram')?.addEventListener('click', async () => { try { await navigator.clipboard.writeText(inviteText()); inviteStatus.textContent='نُسخت الدعوة؛ افتح Instagram والصقها في رسالة أو قصة.'; } catch { inviteStatus.textContent='انسخ الدعوة من زر المشاركة، ثم الصقها في Instagram.'; } });
     $('#sq-invite-share')?.addEventListener('click', async () => {
       try {
         if (navigator.share) await navigator.share({title:'دعوة إلى سوقنا DZ', text:inviteText()});
