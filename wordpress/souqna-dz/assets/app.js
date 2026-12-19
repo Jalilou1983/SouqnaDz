@@ -57,7 +57,15 @@
       const media = document.createElement('div');
       media.className = 'sq-listing-media';
       const imageUrl = Array.isArray(ad.images) ? ad.images.find(url => /^https:\/\//i.test(url)) : '';
-      if (imageUrl) {
+      if (ad.video && /^https:\/\//i.test(ad.video)) {
+        const video = document.createElement('video');
+        video.src = ad.video;
+        if (imageUrl) video.poster = imageUrl;
+        video.controls = true;
+        video.preload = 'none';
+        video.playsInline = true;
+        media.append(video);
+      } else if (imageUrl) {
         const image = document.createElement('img');
         image.src = imageUrl;
         image.alt = ad.title;
@@ -120,26 +128,59 @@
   });
 
   const form = $('#sq-ad-form');
+  const imageInput = $('#sq-images-input');
+  const videoInput = $('#sq-video-input');
+  const imagePreview = $('#sq-image-preview');
+  const videoPreview = $('#sq-video-preview');
+  const maximumUpload = Number(SouqnaDZ.maxUploadBytes) || 0;
+  const imageLimit = Math.min(8 * 1024 * 1024, maximumUpload || 8 * 1024 * 1024);
+  const videoLimit = Math.min(25 * 1024 * 1024, maximumUpload || 25 * 1024 * 1024);
+  function renderFilePreview(input, target, isVideo) {
+    if (!input || !target) return;
+    for (const child of target.querySelectorAll('[data-object-url]')) URL.revokeObjectURL(child.dataset.objectUrl);
+    target.replaceChildren();
+    for (const file of Array.from(input.files || [])) {
+      const media = document.createElement(isVideo ? 'video' : 'img');
+      const objectUrl = URL.createObjectURL(file);
+      media.dataset.objectUrl = objectUrl;
+      media.src = objectUrl;
+      if (isVideo) { media.controls = true; media.preload = 'metadata'; media.playsInline = true; }
+      else { media.alt = file.name; }
+      const caption = document.createElement('span');
+      caption.textContent = `${file.name} · ${(file.size / (1024 * 1024)).toFixed(1)} MB`;
+      const item = document.createElement('div');
+      item.className = 'sq-media-preview-item';
+      item.append(media, caption);
+      target.append(item);
+    }
+  }
+  imageInput?.addEventListener('change', () => renderFilePreview(imageInput, imagePreview, false));
+  videoInput?.addEventListener('change', () => renderFilePreview(videoInput, videoPreview, true));
   if (form) form.addEventListener('submit', async event => {
     event.preventDefault();
     const message = $('#sq-form-message');
     const submitButton = form.querySelector('[type="submit"]');
-    const fields = new FormData(form);
+    const images = Array.from(imageInput?.files || []);
+    const videos = Array.from(videoInput?.files || []);
+    if (images.length > 4) { message.textContent = 'يمكنك اختيار 4 صور كحد أقصى.'; return; }
+    if (images.some(file => !['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > imageLimit)) { message.textContent = `اختر صور JPG أو PNG أو WebP، لا يتجاوز حجم كل منها ${(imageLimit / (1024 * 1024)).toFixed(0)}MB.`; return; }
+    if (videos.length > 1 || videos.some(file => !['video/mp4','video/webm'].includes(file.type) || file.size > videoLimit)) { message.textContent = `اختر فيديو MP4 أو WebM واحداً، لا يتجاوز ${(videoLimit / (1024 * 1024)).toFixed(0)}MB.`; return; }
+    const totalUpload = [...images, ...videos].reduce((total, file) => total + file.size, 0);
+    if (Number(SouqnaDZ.maxPostBytes) > 0 && totalUpload > Number(SouqnaDZ.maxPostBytes)) { message.textContent = 'مجموع حجم الملفات يتجاوز حد الرفع الكلي للاستضافة.'; return; }
+    const payload = new FormData(form);
     const params = new URLSearchParams(location.search);
-    const payload = Object.fromEntries(fields.entries());
-    payload.consent = fields.has('consent');
-    payload.images = String(payload.images || '').split(/\r?\n/).map(value => value.trim()).filter(Boolean);
-    payload.referral = params.get('ref') || '';
-    message.textContent = 'جارٍ إرسال الإعلان للمراجعة…';
+    payload.set('consent', form.elements.consent.checked ? '1' : '0');
+    payload.set('referral', params.get('ref') || '');
+    message.textContent = 'جارٍ رفع الوسائط وإرسال الإعلان للمراجعة…';
     submitButton.disabled = true;
     try {
       const response = await fetch(`${api}/ads`, {
         method: 'POST',
-        headers: {'Content-Type':'application/json', 'X-WP-Nonce':SouqnaDZ.restNonce},
-        body: JSON.stringify(payload)
+        headers: {'X-WP-Nonce':SouqnaDZ.restNonce},
+        body: payload
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.message || 'تعذّر إرسال الإعلان.');
+      const result = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(result?.message || 'تعذّر رفع الملفات؛ تحقق من حدود الرفع في الاستضافة ثم أعد المحاولة.');
       const destination = new URL(SouqnaDZ.pageUrl, location.origin);
       destination.searchParams.set('souqna_followup', '1');
       destination.searchParams.set('token', result.trackingToken);

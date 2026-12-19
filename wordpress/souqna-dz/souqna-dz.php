@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Souqna DZ Marketplace
  * Description: سوق إعلانات جزائري مع أدلة رقمية وإحالات ومتابعة حالة الإعلان.
- * Version: 1.0.4
+ * Version: 1.0.5
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Text Domain: souqna-dz
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('SOUQNA_DZ_VERSION', '1.0.4');
+define('SOUQNA_DZ_VERSION', '1.0.5');
 define('SOUQNA_DZ_FILE', __FILE__);
 define('SOUQNA_DZ_DIR', plugin_dir_path(__FILE__));
 define('SOUQNA_DZ_URL', plugin_dir_url(__FILE__));
@@ -113,6 +113,8 @@ function souqna_dz_enqueue_assets() {
         'restNonce' => wp_create_nonce('wp_rest'),
         'pageUrl' => esc_url_raw(get_permalink($post->ID)),
         'siteUrl' => esc_url_raw(home_url('/')),
+        'maxUploadBytes' => (int) wp_max_upload_size(),
+        'maxPostBytes' => (int) wp_convert_hr_to_bytes(ini_get('post_max_size')),
         'categories' => souqna_dz_categories(),
         'wilayas' => souqna_dz_wilayas(),
     ));
@@ -182,12 +184,102 @@ function souqna_dz_find_referrer($code) {
     return $posts ? (int) $posts[0] : 0;
 }
 
+function souqna_dz_flatten_uploads($file) {
+    if (!is_array($file) || !isset($file['name'])) {
+        return array();
+    }
+    if (!is_array($file['name'])) {
+        return array($file);
+    }
+    $items = array();
+    foreach ($file['name'] as $index => $name) {
+        $items[] = array(
+            'name' => $name,
+            'type' => isset($file['type'][$index]) ? $file['type'][$index] : '',
+            'tmp_name' => isset($file['tmp_name'][$index]) ? $file['tmp_name'][$index] : '',
+            'error' => isset($file['error'][$index]) ? $file['error'][$index] : UPLOAD_ERR_NO_FILE,
+            'size' => isset($file['size'][$index]) ? (int) $file['size'][$index] : 0,
+        );
+    }
+    return $items;
+}
+
+function souqna_dz_delete_attachments($attachment_ids) {
+    foreach ($attachment_ids as $attachment_id) {
+        wp_delete_attachment((int) $attachment_id, true);
+    }
+}
+
+function souqna_dz_upload_media($file_params) {
+    require_once ABSPATH . 'wp-admin/includes/file.php';
+    require_once ABSPATH . 'wp-admin/includes/media.php';
+    require_once ABSPATH . 'wp-admin/includes/image.php';
+    $allowed_mimes = array('jpg|jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'mp4' => 'video/mp4', 'webm' => 'video/webm');
+    $definitions = array(
+        array('field' => 'images', 'alias' => 'images[]', 'type' => 'image', 'max' => 4, 'bytes' => 8 * MB_IN_BYTES, 'mimes' => array('image/jpeg','image/png','image/webp')),
+        array('field' => 'video', 'alias' => 'video', 'type' => 'video', 'max' => 1, 'bytes' => 25 * MB_IN_BYTES, 'mimes' => array('video/mp4','video/webm')),
+    );
+    $result = array('images' => array(), 'video' => '', 'attachment_ids' => array());
+    foreach ($definitions as $definition) {
+        $field = isset($file_params[$definition['field']]) ? $definition['field'] : $definition['alias'];
+        if (!isset($file_params[$field])) {
+            continue;
+        }
+        $items = array_values(array_filter(souqna_dz_flatten_uploads($file_params[$field]), function($file) {
+            return isset($file['error']) && (int) $file['error'] !== UPLOAD_ERR_NO_FILE && !empty($file['name']);
+        }));
+        if (count($items) > $definition['max']) {
+            souqna_dz_delete_attachments($result['attachment_ids']);
+            return souqna_dz_error($definition['type'] === 'image' ? 'يمكنك رفع 4 صور كحد أقصى.' : 'يمكنك رفع فيديو واحد فقط.', 413);
+        }
+        foreach ($items as $file) {
+            if ((int) $file['error'] !== UPLOAD_ERR_OK) {
+                souqna_dz_delete_attachments($result['attachment_ids']);
+                return souqna_dz_error('تعذّر استقبال أحد الملفات. تحقق من حد الرفع في الاستضافة ثم حاول مجدداً.', 413);
+            }
+            if ((int) $file['size'] <= 0 || (int) $file['size'] > $definition['bytes']) {
+                souqna_dz_delete_attachments($result['attachment_ids']);
+                return souqna_dz_error($definition['type'] === 'image' ? 'حجم الصورة يجب ألا يتجاوز 8MB.' : 'حجم الفيديو يجب ألا يتجاوز 25MB.', 413);
+            }
+            $checked = wp_check_filetype_and_ext($file['tmp_name'], $file['name'], $allowed_mimes);
+            if (empty($checked['type']) || !in_array($checked['type'], $definition['mimes'], true)) {
+                souqna_dz_delete_attachments($result['attachment_ids']);
+                return souqna_dz_error($definition['type'] === 'image' ? 'نوع صورة غير مدعوم. استخدم JPG أو PNG أو WebP.' : 'نوع فيديو غير مدعوم. استخدم MP4 أو WebM.');
+            }
+            $file['type'] = $checked['type'];
+            $attachment_id = media_handle_sideload($file, 0);
+            if (is_wp_error($attachment_id)) {
+                souqna_dz_delete_attachments($result['attachment_ids']);
+                return souqna_dz_error('تعذّر حفظ الملف في مكتبة الوسائط. تحقق من صلاحيات التخزين وحدود الاستضافة.', 500);
+            }
+            $result['attachment_ids'][] = (int) $attachment_id;
+            $url = wp_get_attachment_url($attachment_id);
+            if ($definition['type'] === 'image') {
+                $result['images'][] = $url;
+            } else {
+                $result['video'] = $url;
+            }
+        }
+    }
+    return $result;
+}
+
 function souqna_dz_submit_ad($request) {
     $allowed = souqna_dz_request_allowed($request);
     if (is_wp_error($allowed)) {
         return $allowed;
     }
     $data = $request->get_json_params();
+    if (!is_array($data)) {
+        $data = $request->get_body_params();
+    }
+    if (!is_array($data)) {
+        $data = $request->get_params();
+    }
+    $file_params = $request->get_file_params();
+    if (empty($file_params) && !empty($_FILES)) {
+        $file_params = $_FILES;
+    }
     if (!is_array($data) || !empty($data['website'])) {
         return souqna_dz_error('تعذّر إرسال الإعلان.');
     }
@@ -214,14 +306,9 @@ function souqna_dz_submit_ad($request) {
         }
     }
 
-    $images = array();
-    if (!empty($data['images']) && is_array($data['images'])) {
-        foreach (array_slice($data['images'], 0, 4) as $image) {
-            $image = esc_url_raw(trim((string) $image));
-            if ($image && strtolower((string) wp_parse_url($image, PHP_URL_SCHEME)) === 'https') {
-                $images[] = $image;
-            }
-        }
+    $media = souqna_dz_upload_media($file_params);
+    if (is_wp_error($media)) {
+        return $media;
     }
 
     $post_id = wp_insert_post(wp_slash(array(
@@ -231,7 +318,15 @@ function souqna_dz_submit_ad($request) {
         'post_content' => $description,
     )), true);
     if (is_wp_error($post_id)) {
+        souqna_dz_delete_attachments($media['attachment_ids']);
         return souqna_dz_error('تعذّر حفظ الإعلان. حاول مرة أخرى.', 500);
+    }
+
+    foreach ($media['attachment_ids'] as $attachment_id) {
+        wp_update_post(array('ID' => $attachment_id, 'post_parent' => (int) $post_id));
+    }
+    if (!empty($media['attachment_ids']) && !empty($media['images'])) {
+        set_post_thumbnail($post_id, $media['attachment_ids'][0]);
     }
 
     $tracking_token = wp_generate_password(48, false, false);
@@ -240,7 +335,9 @@ function souqna_dz_submit_ad($request) {
     update_post_meta($post_id, '_souqna_category', $category);
     update_post_meta($post_id, '_souqna_wilaya', $wilaya);
     update_post_meta($post_id, '_souqna_phone', $phone);
-    update_post_meta($post_id, '_souqna_images', $images);
+    update_post_meta($post_id, '_souqna_images', $media['images']);
+    update_post_meta($post_id, '_souqna_video', $media['video']);
+    update_post_meta($post_id, '_souqna_media_ids', $media['attachment_ids']);
     update_post_meta($post_id, '_souqna_tracking_hash', hash('sha256', $tracking_token));
     update_post_meta($post_id, '_souqna_referral_code', $new_referral_code);
     update_post_meta($post_id, '_souqna_referred_by', $referrer_id ? (string) $referrer_id : '');
@@ -266,6 +363,7 @@ function souqna_dz_list_ads() {
             'wilaya' => get_post_meta($post->ID, '_souqna_wilaya', true),
             'phone' => get_post_meta($post->ID, '_souqna_phone', true),
             'images' => get_post_meta($post->ID, '_souqna_images', true) ?: array(),
+            'video' => get_post_meta($post->ID, '_souqna_video', true) ?: '',
         );
     }
     return rest_ensure_response(array('ads' => $ads));
@@ -330,6 +428,7 @@ function souqna_dz_meta_box($post) {
     $wilaya = get_post_meta($post->ID, '_souqna_wilaya', true);
     $phone = get_post_meta($post->ID, '_souqna_phone', true);
     $images = get_post_meta($post->ID, '_souqna_images', true);
+    $video = get_post_meta($post->ID, '_souqna_video', true);
     echo '<p><label>السعر بالدينار<br><input type="number" min="0" name="souqna_price" value="' . esc_attr($price) . '" class="widefat"></label></p>';
     echo '<p><label>القسم<br><select name="souqna_category" class="widefat">';
     foreach (souqna_dz_categories() as $option) {
@@ -342,6 +441,9 @@ function souqna_dz_meta_box($post) {
     echo '</select></label></p>';
     echo '<p><label>رقم الهاتف (ينشر عند الموافقة)<br><input type="text" name="souqna_phone" value="' . esc_attr($phone) . '" class="widefat"></label></p>';
     echo '<p><label>روابط الصور HTTPS — رابط بكل سطر<br><textarea name="souqna_images" rows="4" class="widefat">' . esc_textarea(implode("\n", is_array($images) ? $images : array())) . '</textarea></label></p>';
+    if ($video) {
+        echo '<p><strong>الفيديو المرفوع:</strong></p><video controls preload="metadata" style="max-width:420px;width:100%"><source src="' . esc_url($video) . '"></video>';
+    }
     echo '<p><small>كود الإحالة: ' . esc_html(get_post_meta($post->ID, '_souqna_referral_code', true)) . '</small></p>';
 }
 
@@ -448,6 +550,7 @@ function souqna_dz_shortcode() {
             'wilaya' => get_post_meta($post->ID, '_souqna_wilaya', true),
             'phone' => get_post_meta($post->ID, '_souqna_phone', true),
             'images' => get_post_meta($post->ID, '_souqna_images', true) ?: array(),
+            'video' => get_post_meta($post->ID, '_souqna_video', true) ?: '',
         );
     }
     if (!$ads) {
@@ -473,7 +576,7 @@ function souqna_dz_shortcode() {
         <section class="sq-listings" id="listings"><div class="sq-wrap"><div class="sq-section-head"><div><span class="sq-overline">اكتشف سوقنا</span><h2>إعلانات قد تهمك</h2><p>إذا لم توجد إعلانات حقيقية بعد، نعرض أمثلة توضيحية موسومة بوضوح.</p></div><span id="sq-count" aria-live="polite"></span></div><div class="sq-filters" id="sq-filters"></div><div class="sq-listing-grid" id="sq-listings"></div><p id="sq-empty" class="sq-empty" hidden>ما لقيناش نتائج مطابقة. جرّب بحثاً آخر.</p></div></section>
         <section class="sq-digital" id="digital"><div class="sq-wrap"><span class="sq-overline">سوقنا | أدوات ومعرفة</span><h2>دليلك الرقمي، من أول فكرة حتى أول بيعة.</h2><p class="sq-section-intro">مقالات قصيرة وعملية تساعدك تختار أدواتك وتعرض منتجاتك بذكاء.</p><div class="sq-resource-grid"><?php foreach (souqna_dz_resources() as $resource) : ?><details class="sq-resource"><summary><span class="sq-resource-icon"><?php echo esc_html($resource['icon']); ?></span><small><?php echo esc_html($resource['category']); ?></small><strong><?php echo esc_html($resource['title']); ?></strong><span><?php echo esc_html($resource['text']); ?></span></summary></details><?php endforeach; ?></div><p class="sq-disclosure"><strong>شفافية قبل كل شيء.</strong> لا توجد هنا عروض موثقة حالياً. أي عرض أو رابط شراكة مستقبلي سيُراجع ويُوسم بوضوح.</p></div></section>
         <section class="sq-invite" id="invite"><div class="sq-wrap sq-invite-inner"><div><span class="sq-overline">كبر مجتمع سوقنا</span><h2>تعرف صاحب محل أو مقدم خدمة؟</h2><p>ابعث له دعوة يشارك نشاطه وإعلاناته مع ناس من ولايته.</p></div><div class="sq-invite-controls"><label>اسم النشاط (اختياري)<input id="sq-invite-name" type="text" maxlength="100" placeholder="مثال: محل الأناقة"></label><label>نوع النشاط<select id="sq-invite-type"><option value="محل أو متجر">محل أو متجر</option><option value="خدمة">مقدم خدمة</option></select></label><div class="sq-invite-actions"><button type="button" id="sq-invite-whatsapp">WhatsApp</button><button type="button" id="sq-invite-facebook">Facebook</button><button type="button" id="sq-invite-telegram">Telegram</button><button type="button" id="sq-invite-linkedin">LinkedIn</button><button type="button" id="sq-invite-instagram">Instagram (نسخ)</button><button type="button" id="sq-invite-share">مشاركة</button><button type="button" id="sq-invite-copy">نسخ الدعوة</button><a id="sq-invite-email" href="mailto:">البريد الإلكتروني</a></div><p id="sq-invite-status" role="status"></p><small>لن يرسل الموقع رسائل تلقائية أو يجمع بيانات المدعوين؛ اختر جهة الاتصال وأرسل الدعوة بنفسك.</small></div></div></section>
-        <section class="sq-sell sq-wrap" id="submit"><div><span class="sq-overline">عندك حاجة للبيع؟</span><h2>إعلانك الجاي يبدأ من هنا.</h2><p>أرسل إعلانك للمراجعة، وبعد الموافقة يظهر في سوقنا.</p><form id="sq-ad-form"><label class="sq-trap" aria-hidden="true">اترك هذا الحقل فارغاً<input name="website" tabindex="-1" autocomplete="off"></label><label>عنوان الإعلان<input name="title" required minlength="4" maxlength="120"></label><label>الوصف<textarea name="description" rows="4" maxlength="3000"></textarea></label><div class="sq-form-row"><label>السعر بالدينار<input name="price" type="number" min="0" max="1000000000000" required></label><label>رقم الهاتف<input name="phone" required placeholder="0550123456"></label></div><div class="sq-form-row"><label>القسم<select name="category" required><?php foreach (souqna_dz_categories() as $item) : ?><option><?php echo esc_attr($item); ?></option><?php endforeach; ?></select></label><label>الولاية<select name="wilaya" required><?php foreach (souqna_dz_wilayas() as $item) : ?><option><?php echo esc_attr($item); ?></option><?php endforeach; ?></select></label></div><label>روابط الصور العامة HTTPS (رابط بكل سطر)<textarea name="images" rows="3"></textarea></label><label class="sq-consent"><input type="checkbox" name="consent" required><span>أؤكد أنني مالك المحتوى أو مخوّل بنشره، وأوافق على إرسال الإعلان ورقم الهاتف للمراجعة والنشر.</span></label><button class="sq-primary" type="submit">إرسال للمراجعة</button><p id="sq-form-message" role="status"></p><small class="sq-privacy">بعد الإرسال يظهر رابط آمن لمتابعة الحالة، ورابط الإحالة بعد الموافقة على الإعلان.</small></form></div></section>
+        <section class="sq-sell sq-wrap" id="submit"><div><span class="sq-overline">عندك حاجة للبيع؟</span><h2>إعلانك الجاي يبدأ من هنا.</h2><p>أرسل إعلانك للمراجعة، وبعد الموافقة يظهر في سوقنا.</p><form id="sq-ad-form" enctype="multipart/form-data"><label class="sq-trap" aria-hidden="true">اترك هذا الحقل فارغاً<input name="website" tabindex="-1" autocomplete="off"></label><label>عنوان الإعلان<input name="title" required minlength="4" maxlength="120"></label><label>الوصف<textarea name="description" rows="4" maxlength="3000"></textarea></label><div class="sq-form-row"><label>السعر بالدينار<input name="price" type="number" min="0" max="1000000000000" required></label><label>رقم الهاتف<input name="phone" required placeholder="0550123456"></label></div><div class="sq-form-row"><label>القسم<select name="category" required><?php foreach (souqna_dz_categories() as $item) : ?><option><?php echo esc_attr($item); ?></option><?php endforeach; ?></select></label><label>الولاية<select name="wilaya" required><?php foreach (souqna_dz_wilayas() as $item) : ?><option><?php echo esc_attr($item); ?></option><?php endforeach; ?></select></label></div><label>الصور (حتى 4 صور JPG أو PNG أو WebP، بحد 8MB للصورة)<input id="sq-images-input" type="file" name="images[]" accept="image/jpeg,image/png,image/webp" multiple></label><div id="sq-image-preview" class="sq-media-preview" aria-live="polite"></div><label>فيديو واحد MP4 أو WebM (حتى 25MB حسب حدود الاستضافة)<input id="sq-video-input" type="file" name="video" accept="video/mp4,video/webm"></label><div id="sq-video-preview" class="sq-media-preview" aria-live="polite"></div><label class="sq-consent"><input type="checkbox" name="consent" required><span>أؤكد أنني مالك المحتوى أو مخوّل بنشره، وأوافق على إرسال الإعلان ورقم الهاتف للمراجعة والنشر.</span></label><button class="sq-primary" type="submit">إرسال للمراجعة</button><p id="sq-form-message" role="status"></p><small class="sq-privacy">بعد الإرسال يظهر رابط آمن لمتابعة الحالة، ورابط الإحالة بعد الموافقة على الإعلان.</small></form></div></section>
         <script type="application/json" id="sq-data"><?php echo wp_json_encode($payload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?></script>
       <?php endif; ?>
       </main><footer class="sq-footer"><div class="sq-wrap"><strong>سوقنا DZ</strong><p>سوق جزائري ومعرفة رقمية تساعدك تنطلق. 🇩🇿</p><small>© <?php echo esc_html(wp_date('Y')); ?> سوقنا DZ</small></div></footer>
