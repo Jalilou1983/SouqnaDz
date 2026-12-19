@@ -1,0 +1,223 @@
+(() => {
+  const root = document.querySelector('.souqna-page');
+  if (!root || typeof SouqnaDZ === 'undefined') return;
+  const api = `${SouqnaDZ.restUrl.replace(/\/$/, '')}`;
+  const jsonNode = root.querySelector('#sq-data');
+  const data = jsonNode ? JSON.parse(jsonNode.textContent || '{}') : {};
+  const ads = Array.isArray(data.ads) ? data.ads : [];
+  let category = '';
+  let query = '';
+  let wilaya = '';
+  const $ = selector => root.querySelector(selector);
+  const iconFor = name => ({'سيارات':'🚗','عقارات':'🏡','هواتف':'📱','إلكترونيات':'💻','منزل':'🛋️','وظائف':'💼','أخرى':'✨'}[name] || '✨');
+
+  function renderCategories() {
+    const target = $('#sq-category-grid');
+    if (!target) return;
+    target.replaceChildren();
+    for (const name of SouqnaDZ.categories) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `sq-category${category === name ? ' active' : ''}`;
+      button.dataset.category = name;
+      const icon = document.createElement('span');
+      icon.textContent = iconFor(name);
+      const label = document.createElement('strong');
+      label.textContent = name;
+      button.append(icon, label);
+      target.append(button);
+    }
+  }
+
+  function renderFilters() {
+    const target = $('#sq-filters');
+    if (!target) return;
+    target.replaceChildren();
+    for (const name of ['', ...SouqnaDZ.categories]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `sq-filter${category === name ? ' active' : ''}`;
+      button.dataset.category = name;
+      button.textContent = name || 'الكل';
+      target.append(button);
+    }
+  }
+
+  function renderAds() {
+    const target = $('#sq-listings');
+    if (!target) return;
+    target.replaceChildren();
+    const normalized = query.trim().toLocaleLowerCase('ar');
+    const visible = ads.filter(ad => (!category || ad.category === category) && (!wilaya || ad.wilaya === wilaya) && (!normalized || `${ad.title} ${ad.description} ${ad.category} ${ad.wilaya}`.toLocaleLowerCase('ar').includes(normalized)));
+    $('#sq-count').textContent = `${visible.length} إعلان`;
+    $('#sq-empty').hidden = visible.length > 0;
+    for (const ad of visible) {
+      const card = document.createElement('article');
+      card.className = 'sq-listing-card';
+      const media = document.createElement('div');
+      media.className = 'sq-listing-media';
+      const imageUrl = Array.isArray(ad.images) ? ad.images.find(url => /^https:\/\//i.test(url)) : '';
+      if (imageUrl) {
+        const image = document.createElement('img');
+        image.src = imageUrl;
+        image.alt = ad.title;
+        image.loading = 'lazy';
+        image.referrerPolicy = 'no-referrer';
+        image.onerror = () => { image.hidden = true; media.classList.add('fallback'); media.textContent = iconFor(ad.category); };
+        media.append(image);
+      } else {
+        media.classList.add('fallback');
+        media.textContent = iconFor(ad.category);
+      }
+      const badge = document.createElement('span');
+      badge.className = 'sq-ad-badge';
+      badge.textContent = ad.category;
+      media.append(badge);
+      const body = document.createElement('div');
+      body.className = 'sq-listing-body';
+      const title = document.createElement('h3');
+      title.textContent = ad.title;
+      const place = document.createElement('p');
+      place.textContent = `⌖ ${ad.wilaya}، الجزائر`;
+      const price = document.createElement('strong');
+      price.className = 'sq-price';
+      price.textContent = `${Number(ad.price).toLocaleString('fr-DZ')} دج`;
+      body.append(title, place, price);
+      if (ad.phone) {
+        const contact = document.createElement('a');
+        contact.className = 'sq-contact';
+        contact.href = `tel:${ad.phone}`;
+        contact.textContent = 'اتصل بالبائع';
+        body.append(contact);
+      }
+      card.append(media, body);
+      target.append(card);
+    }
+  }
+
+  root.addEventListener('click', event => {
+    const filter = event.target.closest('[data-category]');
+    if (!filter || !root.contains(filter)) return;
+    category = filter.dataset.category;
+    renderCategories();
+    renderFilters();
+    renderAds();
+    if (filter.closest('#sq-category-grid')) $('#listings').scrollIntoView({behavior: 'smooth'});
+  });
+
+  const searchForm = $('#sq-search-form');
+  if (searchForm) searchForm.addEventListener('submit', event => {
+    event.preventDefault();
+    query = $('#sq-query').value;
+    wilaya = $('#sq-wilaya').value;
+    renderAds();
+    $('#listings').scrollIntoView({behavior: 'smooth'});
+  });
+
+  const form = $('#sq-ad-form');
+  if (form) form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const message = $('#sq-form-message');
+    const submitButton = form.querySelector('[type="submit"]');
+    const fields = new FormData(form);
+    const params = new URLSearchParams(location.search);
+    const payload = Object.fromEntries(fields.entries());
+    payload.consent = fields.has('consent');
+    payload.images = String(payload.images || '').split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+    payload.referral = params.get('ref') || '';
+    message.textContent = 'جارٍ إرسال الإعلان للمراجعة…';
+    submitButton.disabled = true;
+    try {
+      const response = await fetch(`${api}/ads`, {
+        method: 'POST',
+        headers: {'Content-Type':'application/json', 'X-WP-Nonce':SouqnaDZ.restNonce},
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || 'تعذّر إرسال الإعلان.');
+      const destination = new URL(SouqnaDZ.pageUrl, location.origin);
+      destination.searchParams.set('souqna_followup', '1');
+      destination.searchParams.set('token', result.trackingToken);
+      destination.searchParams.set('code', result.referralCode);
+      location.assign(destination.href);
+    } catch (error) {
+      message.textContent = error.message;
+      submitButton.disabled = false;
+    }
+  });
+
+  if (root.dataset.followup === '1') {
+    let polling;
+    const token = root.dataset.token || '';
+    const code = root.dataset.code || '';
+    const states = {
+      pending: ['…', 'إعلانك قيد المراجعة', 'تُحدّث هذه الصفحة تلقائياً كل 30 ثانية.'],
+      approved: ['✓', 'تمت الموافقة على إعلانك', 'أصبح إعلانك منشوراً في سوقنا. شكراً لاختيارك منصتنا.'],
+      rejected: ['!', 'لم تتم الموافقة على الإعلان', 'راجع بيانات إعلانك ويمكنك إرسال نسخة مصححة للمراجعة.']
+    };
+    async function referralStats() {
+      if (!code) return;
+      const box = $('#sq-referral');
+      box.hidden = false;
+      const share = new URL(SouqnaDZ.pageUrl, location.origin);
+      share.searchParams.set('ref', code);
+      $('#sq-referral-link').value = share.href;
+      try {
+        const response = await fetch(`${api}/referrals/${encodeURIComponent(code)}`, {cache:'no-store'});
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message);
+        $('#sq-total').textContent = result.total;
+        $('#sq-pending').textContent = result.pending;
+        $('#sq-approved').textContent = result.approved;
+      } catch {
+        $('#sq-total').textContent = '—';
+        $('#sq-pending').textContent = '—';
+        $('#sq-approved').textContent = '—';
+      }
+    }
+    async function refresh() {
+      if (!token) {
+        $('#sq-status-title').textContent = 'رابط المتابعة غير مكتمل';
+        $('#sq-status-message').textContent = 'استخدم الرابط الذي ظهر لك بعد إرسال الإعلان.';
+        return;
+      }
+      try {
+        const response = await fetch(`${api}/status/${encodeURIComponent(token)}`, {cache:'no-store'});
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || 'تعذّر التحقق من الحالة.');
+        const state = states[result.status];
+        if (!state) throw new Error('حالة غير معروفة.');
+        $('#sq-status-mark').textContent = state[0];
+        $('#sq-status-title').textContent = state[1];
+        $('#sq-status-message').textContent = state[2];
+        $('#sq-status-mark').className = `sq-status-mark ${result.status}`;
+        if (result.status === 'approved') await referralStats();
+        else $('#sq-referral').hidden = true;
+        if (result.status !== 'pending') clearInterval(polling);
+      } catch (error) {
+        $('#sq-status-title').textContent = 'تعذّر تحديث الحالة الآن';
+        $('#sq-status-message').textContent = `${error.message} سنحاول لاحقاً.`;
+      }
+    }
+    $('#sq-copy')?.addEventListener('click', async () => {
+      const button = $('#sq-copy');
+      try { await navigator.clipboard.writeText($('#sq-referral-link').value); }
+      catch { $('#sq-referral-link').select(); document.execCommand('copy'); }
+      button.textContent = 'تم النسخ';
+      setTimeout(() => { button.textContent = 'نسخ الرابط'; }, 1800);
+    });
+    refresh();
+    polling = setInterval(refresh, 30000);
+  } else {
+    renderCategories();
+    renderFilters();
+    renderAds();
+    const ref = new URLSearchParams(location.search).get('ref');
+    if (ref) {
+      const notice = document.createElement('p');
+      notice.className = 'sq-ref-notice';
+      notice.textContent = 'وصلت عبر رابط إحالة. بعد الموافقة على إعلانك ستظهر لك إحصاءات الإحالات في صفحة المتابعة.';
+      form?.prepend(notice);
+    }
+  }
+})();

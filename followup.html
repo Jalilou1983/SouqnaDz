@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#153d32">
+  <meta name="referrer" content="no-referrer">
+  <title>متابعة إعلانك | سوقنا DZ</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/referrals.css">
+</head>
+<body>
+  <header><div class="top wrap"><a class="logo" href="/" aria-label="سوقنا، الصفحة الرئيسية"><span class="logo-icon">◈</span><span>سوقنا<small>SOUQNA DZ</small></span></a></div></header>
+  <main class="wrap tool-page followup-page">
+    <span class="overline">تحديثات إعلانك</span>
+    <h1>تابع حالة إعلانك</h1>
+    <p>يُراجع فريق سوقنا كل إعلان قبل نشره. احتفظ بهذه الصفحة للعودة إلى آخر تحديث.</p>
+    <section class="tool-box followup-status" aria-live="polite">
+      <div class="status-mark" id="statusMark" aria-hidden="true">…</div>
+      <div><h2 id="statusTitle">جارٍ التحقق من الحالة…</h2><p id="statusMessage">لحظات ونجيبلك آخر تحديث.</p><small id="lastChecked"></small></div>
+    </section>
+    <section class="tool-box referral-box" id="referralBox" hidden>
+      <span class="overline">ساعد بائعاً آخر</span>
+      <h2>شارك رابط الإحالة الخاص بك</h2>
+      <p>إذا أرسل بائع جديد إعلانه من خلال رابطك، سيظهر لك عدد الإعلانات المُحالة وحالتها هنا.</p>
+      <div class="referral-link-row"><input id="referralLink" readonly aria-label="رابط الإحالة"><button id="copyReferral" type="button">نسخ الرابط</button></div>
+      <div class="referral-stats" aria-live="polite">
+        <div><strong id="refTotal">—</strong><span>إعلانات محالة</span></div>
+        <div><strong id="refPending">—</strong><span>قيد المراجعة</span></div>
+        <div><strong id="refApproved">—</strong><span>تم نشرها</span></div>
+      </div>
+      <small>الرابط للمتابعة والإحالة فقط؛ لا توجد عمولات أو مكافآت آلية في الوقت الحالي.</small>
+    </section>
+    <div class="followup-actions"><a href="/">العودة إلى سوقنا</a><a href="/import">إرسال إعلان آخر</a></div>
+  </main>
+  <script src="/followup.js"></script>
+</body>
+</html>
