@@ -217,6 +217,30 @@
     renderCategories();
     renderFilters();
     renderAds();
+    const inviteName = $('#sq-invite-name');
+    const inviteType = $('#sq-invite-type');
+    const inviteText = () => {
+      const name = inviteName?.value.trim();
+      const subject = name ? `حاب ندعوك أنت و${name}` : 'حاب ندعوك';
+      return `السلام عليكم، ${subject} للانضمام إلى سوقنا DZ، سوق جزائري للإعلانات. تقدر تعرض نشاطك كـ${inviteType?.value || 'محل أو متجر'} وتوصل لناس يبحثوا في ولايتك.\n\nاكتشف سوقنا وأضف إعلانك من هنا: ${SouqnaDZ.siteUrl}`;
+    };
+    const inviteStatus = $('#sq-invite-status');
+    $('#sq-invite-whatsapp')?.addEventListener('click', () => window.open(`https://wa.me/?text=${encodeURIComponent(inviteText())}`, '_blank', 'noopener,noreferrer'));
+    $('#sq-invite-share')?.addEventListener('click', async () => {
+      try {
+        if (navigator.share) await navigator.share({title:'دعوة إلى سوقنا DZ', text:inviteText()});
+        else { await navigator.clipboard.writeText(inviteText()); inviteStatus.textContent='تم نسخ نص الدعوة.'; }
+      } catch (error) {
+        if (error.name !== 'AbortError') inviteStatus.textContent='تعذّرت المشاركة؛ جرّب نسخ الدعوة.';
+      }
+    });
+    $('#sq-invite-copy')?.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(inviteText()); inviteStatus.textContent='تم نسخ نص الدعوة.'; }
+      catch { inviteStatus.textContent='تعذّر النسخ تلقائياً؛ حدّد نص الدعوة من زر المشاركة.'; }
+    });
+    $('#sq-invite-email')?.addEventListener('click', event => {
+      event.currentTarget.href=`mailto:?subject=${encodeURIComponent('دعوة للانضمام إلى سوقنا DZ')}&body=${encodeURIComponent(inviteText())}`;
+    });
     const ref = new URLSearchParams(location.search).get('ref');
     if (ref) {
       const notice = document.createElement('p');
