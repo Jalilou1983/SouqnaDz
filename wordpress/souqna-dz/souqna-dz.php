@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Souqna DZ Marketplace
  * Description: سوق إعلانات جزائري مع أدلة رقمية وإحالات ومتابعة حالة الإعلان.
- * Version: 1.1.1
+ * Version: 1.1.2
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Text Domain: souqna-dz
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('SOUQNA_DZ_VERSION', '1.1.1');
+define('SOUQNA_DZ_VERSION', '1.1.2');
 define('SOUQNA_DZ_FILE', __FILE__);
 define('SOUQNA_DZ_DIR', plugin_dir_path(__FILE__));
 define('SOUQNA_DZ_URL', plugin_dir_url(__FILE__));
@@ -857,7 +857,7 @@ function souqna_dz_review_guide_page() {
     echo '<li><strong>العنوان والوصف:</strong> هل يصفان السلعة أو الخدمة بوضوح ومن دون ادعاءات مضللة أو معلومات شخصية غير لازمة؟</li>';
     echo '<li><strong>السعر والتصنيف:</strong> هل السعر مفهوم، والقسم والولاية مناسبين لمحتوى الإعلان؟</li>';
     echo '<li><strong>الاتصال والخصوصية:</strong> هل يبدو رقم الهاتف صالحاً، وهل وافق صاحبه على نشره؟ سيظهر للزوار بعد نشر الإعلان.</li>';
-    echo '<li><strong>الوسائط:</strong> هل الصور والفيديو ذات صلة، ويبدو أن المرسل يملك حق نشرها؟ ارفض المواد غير المناسبة أو المضللة.</li>';
+    echo '<li><strong>الوسائط:</strong> هل الصور والفيديو ذات صلة، ويبدو أن المرسل يملك حق نشرها؟ ارفض المواد غير المناسبة أو المضللة، أو الصور المعدلة بالذكاء الاصطناعي إذا كانت تغيّر شكل السلعة أو لونها أو حالتها.</li>';
     echo '<li><strong>السلامة والمشروعية:</strong> لا تنشر محتوى احتيالياً أو محظوراً أو عروضاً تدّعي ضماناً غير مثبت. عند الشك، لا توافق قبل التحقق.</li>';
     echo '</ol><h2>اتخاذ القرار</h2><ul>';
     echo '<li>انشر الإعلان إذا كانت معلوماته واضحة ومناسبة، وحرّر حقول الإعلان عند الحاجة قبل النشر.</li>';
@@ -1041,7 +1041,7 @@ function souqna_dz_shortcode() {
             <h2>ابدأ بإعلان واضح، وتابع مراجعته خطوة بخطوة</h2>
             <p class="sq-seller-intro">أرسل معلومات سلعتك أو خدمتك، وحدد القسم والولاية ليسهل على الزوار البحث عنها. لا نعد بعدد مشاهدات أو بعملية بيع؛ فالنتيجة تعتمد على الإعلان واهتمام المشترين.</p>
             <div class="sq-seller-steps">
-              <article><span>01</span><h3>جهّز التفاصيل</h3><p>اكتب عنواناً دقيقاً وسعراً ووصفاً صادقاً، واختر القسم والولاية الصحيحين. أضف صوراً تملكها أو لديك إذن باستخدامها.</p></article>
+              <article><span>01</span><h3>جهّز التفاصيل</h3><p>اكتب عنواناً دقيقاً وسعراً ووصفاً صادقاً، واختر القسم والولاية الصحيحين. استخدم صوراً حقيقية للسلعة تملكها أو لديك إذن باستخدامها؛ لا تستخدم صور AI تغيّر لونها أو تفاصيلها.</p></article>
               <article><span>02</span><h3>أرسل للمراجعة</h3><p>أكمل نموذج الإعلان وأكد حقك في نشر المحتوى ورقم الاتصال. يراجع مدير سوقنا الإعلان قبل ظهوره.</p></article>
               <article><span>03</span><h3>تابع الحالة</h3><p>بعد الإرسال، احتفظ برابط المتابعة. إذا تمت الموافقة، يظهر الإعلان في النتائج ويمكن للمهتم التواصل معك مباشرة.</p></article>
             </div>
@@ -1049,7 +1049,7 @@ function souqna_dz_shortcode() {
             <details class="sq-seller-guide"><summary>دليل سريع لكتابة إعلان واضح</summary><ul>
               <li>اكتب عنواناً يذكر نوع السلعة أو الخدمة والموديل أو الحالة عند الحاجة.</li>
               <li>صف الحالة بدقة، واكتب السعر بالدينار واختر القسم والولاية المطابقين.</li>
-              <li>أضف صوراً أو فيديو تملكها أو لديك إذن بنشرها؛ لا تضع معلومات خاصة في الوصف العام.</li>
+              <li>أضف صوراً أو فيديو حقيقياً للسلعة تملكها أو لديك إذن بنشره. لا تستخدم صوراً مولّدة أو معدّلة بالذكاء الاصطناعي كصور للسلعة إذا كانت تغيّر اللون أو الشكل أو الحالة؛ يمكن استخدامها للترويج العام فقط إذا لم توهم الزائر بأنها صورة المنتج الحقيقي. لا تضع معلومات خاصة في الوصف العام.</li>
               <li>أدخل رقم اتصال صحيحاً، وتذكر أنه قد يظهر للزوار بعد الموافقة على الإعلان.</li>
               <li>أرسل الإعلان للمراجعة واحتفظ برابط المتابعة؛ الموافقة لا تضمن البيع ولا تعني أن سوقنا تحقّق من هوية البائع.</li>
             </ul></details>
@@ -1057,7 +1057,7 @@ function souqna_dz_shortcode() {
         </section>
         <section class="sq-digital" id="digital"><div class="sq-wrap"><span class="sq-overline">سوقنا | أدوات ومعرفة</span><h2>دليلك الرقمي، من أول فكرة حتى أول بيعة.</h2><p class="sq-section-intro">مقالات قصيرة وعملية تساعدك تختار أدواتك وتعرض منتجاتك بذكاء.</p><div class="sq-resource-grid"><?php foreach (souqna_dz_resources() as $resource) : ?><details class="sq-resource"><summary><span class="sq-resource-icon"><?php echo esc_html($resource['icon']); ?></span><small><?php echo esc_html($resource['category']); ?></small><strong><?php echo esc_html($resource['title']); ?></strong><span><?php echo esc_html($resource['text']); ?></span></summary></details><?php endforeach; ?></div><p class="sq-disclosure"><strong>شفافية قبل كل شيء.</strong> لا توجد هنا عروض موثقة حالياً. أي عرض أو رابط شراكة مستقبلي سيُراجع ويُوسم بوضوح.</p></div></section>
         <section class="sq-invite" id="invite"><div class="sq-wrap sq-invite-inner"><div><span class="sq-overline">كبر مجتمع سوقنا</span><h2>تعرف صاحب محل أو مقدم خدمة؟</h2><p>ابعث له دعوة يشارك نشاطه وإعلاناته مع ناس من ولايته.</p></div><div class="sq-invite-controls"><label>اسم النشاط (اختياري)<input id="sq-invite-name" type="text" maxlength="100" placeholder="مثال: محل الأناقة"></label><label>نوع النشاط<select id="sq-invite-type"><option value="محل أو متجر">محل أو متجر</option><option value="خدمة">مقدم خدمة</option></select></label><div class="sq-invite-actions"><button type="button" id="sq-invite-whatsapp">WhatsApp</button><button type="button" id="sq-invite-facebook">Facebook</button><button type="button" id="sq-invite-telegram">Telegram</button><button type="button" id="sq-invite-linkedin">LinkedIn</button><button type="button" id="sq-invite-instagram">Instagram (نسخ)</button><button type="button" id="sq-invite-share">مشاركة</button><button type="button" id="sq-invite-copy">نسخ الدعوة</button><a id="sq-invite-email" href="mailto:">البريد الإلكتروني</a></div><p id="sq-invite-status" role="status"></p><small>لن يرسل الموقع رسائل تلقائية أو يجمع بيانات المدعوين؛ اختر جهة الاتصال وأرسل الدعوة بنفسك.</small></div></div></section>
-        <section class="sq-sell sq-wrap" id="submit"><div><span class="sq-overline">عندك حاجة للبيع؟</span><h2>إعلانك الجاي يبدأ من هنا.</h2><p>أرسل إعلانك للمراجعة، وبعد الموافقة يظهر في سوقنا.</p><form id="sq-ad-form" enctype="multipart/form-data"><label class="sq-trap" aria-hidden="true">اترك هذا الحقل فارغاً<input name="website" tabindex="-1" autocomplete="off"></label><label>عنوان الإعلان<input name="title" required minlength="4" maxlength="120"></label><label>الوصف<textarea name="description" rows="4" maxlength="3000"></textarea></label><div class="sq-form-row"><label>السعر بالدينار<input name="price" type="number" min="0" max="1000000000000" required></label><label>رقم الهاتف<input name="phone" required placeholder="0550123456"></label></div><div class="sq-form-row"><label>القسم<select name="category" required><?php foreach (souqna_dz_categories() as $item) : ?><option><?php echo esc_attr($item); ?></option><?php endforeach; ?></select></label><label>الولاية<select name="wilaya" required><?php foreach (souqna_dz_wilayas() as $item) : ?><option><?php echo esc_attr($item); ?></option><?php endforeach; ?></select></label></div><label>الصور (حتى 4 صور JPG أو PNG أو WebP، بحد 8MB للصورة)<input id="sq-images-input" type="file" name="images[]" accept="image/jpeg,image/png,image/webp" multiple></label><div id="sq-image-preview" class="sq-media-preview" aria-live="polite"></div><label>فيديو واحد MP4 أو WebM (حتى 25MB حسب حدود الاستضافة)<input id="sq-video-input" type="file" name="video" accept="video/mp4,video/webm"></label><div id="sq-video-preview" class="sq-media-preview" aria-live="polite"></div><label class="sq-consent"><input type="checkbox" name="consent" required><span>أؤكد أنني مالك المحتوى أو مخوّل بنشره، وأوافق على إرسال الإعلان ورقم الهاتف للمراجعة والنشر.</span></label><button class="sq-primary" type="submit">إرسال للمراجعة</button><p id="sq-form-message" role="status"></p><small class="sq-privacy">بعد الإرسال يظهر رابط آمن لمتابعة الحالة، ورابط الإحالة بعد الموافقة على الإعلان.</small></form></div></section>
+        <section class="sq-sell sq-wrap" id="submit"><div><span class="sq-overline">عندك حاجة للبيع؟</span><h2>إعلانك الجاي يبدأ من هنا.</h2><p>أرسل إعلانك للمراجعة، وبعد الموافقة يظهر في سوقنا.</p><form id="sq-ad-form" enctype="multipart/form-data"><label class="sq-trap" aria-hidden="true">اترك هذا الحقل فارغاً<input name="website" tabindex="-1" autocomplete="off"></label><label>عنوان الإعلان<input name="title" required minlength="4" maxlength="120"></label><label>الوصف<textarea name="description" rows="4" maxlength="3000"></textarea></label><div class="sq-form-row"><label>السعر بالدينار<input name="price" type="number" min="0" max="1000000000000" required></label><label>رقم الهاتف<input name="phone" required placeholder="0550123456"></label></div><div class="sq-form-row"><label>القسم<select name="category" required><?php foreach (souqna_dz_categories() as $item) : ?><option><?php echo esc_attr($item); ?></option><?php endforeach; ?></select></label><label>الولاية<select name="wilaya" required><?php foreach (souqna_dz_wilayas() as $item) : ?><option><?php echo esc_attr($item); ?></option><?php endforeach; ?></select></label></div><label>صور السلعة الحقيقية (حتى 4 صور JPG أو PNG أو WebP، بحد 8MB للصورة؛ لا تستخدم صور AI تغيّر شكل السلعة أو لونها)<input id="sq-images-input" type="file" name="images[]" accept="image/jpeg,image/png,image/webp" multiple></label><div id="sq-image-preview" class="sq-media-preview" aria-live="polite"></div><label>فيديو واحد MP4 أو WebM (حتى 25MB حسب حدود الاستضافة)<input id="sq-video-input" type="file" name="video" accept="video/mp4,video/webm"></label><div id="sq-video-preview" class="sq-media-preview" aria-live="polite"></div><label class="sq-consent"><input type="checkbox" name="consent" required><span>أؤكد أنني مالك المحتوى أو مخوّل بنشره، وأوافق على إرسال الإعلان ورقم الهاتف للمراجعة والنشر.</span></label><button class="sq-primary" type="submit">إرسال للمراجعة</button><p id="sq-form-message" role="status"></p><small class="sq-privacy">بعد الإرسال يظهر رابط آمن لمتابعة الحالة، ورابط الإحالة بعد الموافقة على الإعلان.</small></form></div></section>
         <script type="application/json" id="sq-data"><?php echo wp_json_encode($payload, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?></script>
       <?php endif; ?>
       </main><footer class="sq-footer"><div class="sq-wrap"><strong>سوقنا DZ</strong><p>سوق جزائري ومعرفة رقمية تساعدك تنطلق. 🇩🇿</p><small>© <?php echo esc_html(wp_date('Y')); ?> سوقنا DZ</small></div></footer>
