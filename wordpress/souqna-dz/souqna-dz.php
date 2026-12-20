@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Souqna DZ Marketplace
  * Description: سوق إعلانات جزائري مع أدلة رقمية وإحالات ومتابعة حالة الإعلان.
- * Version: 1.0.7
+ * Version: 1.0.8
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Text Domain: souqna-dz
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('SOUQNA_DZ_VERSION', '1.0.7');
+define('SOUQNA_DZ_VERSION', '1.0.8');
 define('SOUQNA_DZ_FILE', __FILE__);
 define('SOUQNA_DZ_DIR', plugin_dir_path(__FILE__));
 define('SOUQNA_DZ_URL', plugin_dir_url(__FILE__));
@@ -391,6 +391,7 @@ function souqna_dz_submit_ad($request) {
     update_post_meta($post_id, '_souqna_tracking_hash', hash('sha256', $tracking_token));
     update_post_meta($post_id, '_souqna_referral_code', $new_referral_code);
     update_post_meta($post_id, '_souqna_referred_by', $referrer_id ? (string) $referrer_id : '');
+    souqna_dz_notify_event('ad.submitted', $post_id);
 
     return new WP_REST_Response(array(
         'id' => (int) $post_id,
@@ -769,6 +770,138 @@ function souqna_dz_import_csv_action() {
     souqna_dz_import_redirect(array('ok' => !$errors, 'message' => $message));
 }
 add_action('admin_post_souqna_dz_import_csv', 'souqna_dz_import_csv_action');
+
+
+function souqna_dz_notification_settings_page() {
+    if (!current_user_can('manage_options')) {
+        return;
+    }
+    $result_key = 'souqna_dz_notification_result_' . get_current_user_id();
+    $notice = get_transient($result_key);
+    if ($notice) {
+        delete_transient($result_key);
+        echo '<div class="notice ' . (!empty($notice['ok']) ? 'notice-success' : 'notice-error') . '"><p>' . esc_html($notice['message']) . '</p></div>';
+    }
+    $email = get_option('souqna_dz_notification_email', get_option('admin_email'));
+    $webhook_url = get_option('souqna_dz_webhook_url', '');
+    $webhook_secret = get_option('souqna_dz_webhook_secret', '');
+    echo '<div class="wrap"><h1>إشعارات سوقنا</h1>';
+    echo '<p>تصل الإشعارات إلى مدير الموقع فقط، ولا تُرسل رسائل تلقائية إلى البائعين. أحداث البيع غير متاحة حالياً لعدم وجود نظام دفع أو طلبات.</p>';
+    echo '<p>الأحداث المدعومة: إعلان جديد أُرسل للمراجعة، إعلان نُشر، وإعلان رُفض. لا يُرسل رقم الهاتف أو وصف الإعلان إلى Webhook.</p>';
+    echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+    wp_nonce_field('souqna_dz_save_notification_settings');
+    echo '<input type="hidden" name="action" value="souqna_dz_save_notification_settings">';
+    echo '<table class="form-table"><tr><th scope="row"><label for="souqna-notify-email">بريد الإشعارات</label></th><td><input id="souqna-notify-email" type="email" class="regular-text" name="souqna_notification_email" value="' . esc_attr($email) . '"><p class="description">يُرسل بريد عند الإعلان الجديد وعند نشره أو رفضه. اتركه فارغاً لتعطيل إشعارات البريد. يعتمد الإرسال على إعداد البريد في استضافتك.</p></td></tr>';
+    echo '<tr><th scope="row"><label for="souqna-webhook-url">رابط Webhook (اختياري)</label></th><td><input id="souqna-webhook-url" type="url" class="large-text" name="souqna_webhook_url" value="' . esc_attr($webhook_url) . '" placeholder="https://..." dir="ltr"><p class="description">رابط HTTPS من Zapier أو IFTTT أو خادمك. اتركه فارغاً لتعطيل الإرسال الخارجي.</p></td></tr>';
+    echo '<tr><th scope="row">مفتاح التوقيع</th><td><input type="text" class="large-text code" readonly value="' . esc_attr($webhook_secret) . '" dir="ltr"><p class="description">يُرسل كتوقيع HMAC-SHA256 في الترويسة <code>X-Souqna-Signature</code> كي يتحقق الطرف المستقبل من مصدر الطلب. لا تشاركه علناً.</p><label><input type="checkbox" name="souqna_regenerate_webhook_secret" value="1"> إنشاء مفتاح جديد (يعطّل التحقق بالمفتاح القديم)</label></td></tr></table>';
+    submit_button('حفظ الإعدادات');
+    echo '</form></div>';
+}
+
+function souqna_dz_register_notification_settings_page() {
+    add_submenu_page('edit.php?post_type=souqna_ad', 'إعدادات إشعارات سوقنا', 'إعدادات الإشعارات', 'manage_options', 'souqna-dz-notifications', 'souqna_dz_notification_settings_page');
+}
+add_action('admin_menu', 'souqna_dz_register_notification_settings_page');
+
+function souqna_dz_save_notification_settings() {
+    if (!current_user_can('manage_options')) {
+        wp_die('غير مصرح.');
+    }
+    check_admin_referer('souqna_dz_save_notification_settings');
+    $email_value = isset($_POST['souqna_notification_email']) && is_string($_POST['souqna_notification_email']) ? wp_unslash($_POST['souqna_notification_email']) : '';
+    $email = sanitize_email($email_value);
+    if ($email !== '' && !is_email($email)) {
+        set_transient('souqna_dz_notification_result_' . get_current_user_id(), array('ok' => false, 'message' => 'صيغة البريد الإلكتروني غير صالحة.'), 60);
+        wp_safe_redirect(admin_url('edit.php?post_type=souqna_ad&page=souqna-dz-notifications'));
+        exit;
+    }
+    $webhook_value = isset($_POST['souqna_webhook_url']) && is_string($_POST['souqna_webhook_url']) ? wp_unslash($_POST['souqna_webhook_url']) : '';
+    $webhook_url = esc_url_raw(trim($webhook_value));
+    if ($webhook_url !== '' && (strtolower((string) wp_parse_url($webhook_url, PHP_URL_SCHEME)) !== 'https' || !wp_http_validate_url($webhook_url))) {
+        set_transient('souqna_dz_notification_result_' . get_current_user_id(), array('ok' => false, 'message' => 'أدخل رابط HTTPS صالحاً ومتاحاً من الإنترنت، أو اترك الحقل فارغاً.'), 60);
+        wp_safe_redirect(admin_url('edit.php?post_type=souqna_ad&page=souqna-dz-notifications'));
+        exit;
+    }
+    update_option('souqna_dz_notification_email', $email, false);
+    update_option('souqna_dz_webhook_url', $webhook_url, false);
+    $secret = get_option('souqna_dz_webhook_secret', '');
+    if ($secret === '' || !empty($_POST['souqna_regenerate_webhook_secret'])) {
+        $secret = wp_generate_password(64, false, false);
+        update_option('souqna_dz_webhook_secret', $secret, false);
+    }
+    set_transient('souqna_dz_notification_result_' . get_current_user_id(), array('ok' => true, 'message' => 'تم حفظ إعدادات الإشعارات.'), 60);
+    wp_safe_redirect(admin_url('edit.php?post_type=souqna_ad&page=souqna-dz-notifications'));
+    exit;
+}
+add_action('admin_post_souqna_dz_save_notification_settings', 'souqna_dz_save_notification_settings');
+
+function souqna_dz_notification_event_label($event) {
+    $labels = array('ad.submitted' => 'إعلان جديد قيد المراجعة', 'ad.approved' => 'تم نشر إعلان', 'ad.rejected' => 'تم رفض إعلان', 'integration.test' => 'اختبار تكامل سوقنا');
+    return isset($labels[$event]) ? $labels[$event] : 'تحديث إعلان';
+}
+
+function souqna_dz_notify_event($event, $post_id = 0) {
+    $admin_email = get_option('souqna_dz_notification_email', get_option('admin_email'));
+    $label = souqna_dz_notification_event_label($event);
+    if ($admin_email && is_email($admin_email)) {
+        $subject = '[سوقنا DZ] ' . $label;
+        $body = $label . "\n";
+        if ($post_id) {
+            $body .= 'رقم الإعلان: ' . (int) $post_id . "\n";
+            $body .= 'الحالة: ' . sanitize_text_field((string) get_post_status($post_id)) . "\n";
+            $body .= 'فتح الإعلان في لوحة الإدارة: ' . admin_url('post.php?post=' . (int) $post_id . '&action=edit') . "\n";
+        }
+        $body .= "\nلم تُضمّن أرقام الهواتف أو بيانات المرسل في هذا الإشعار.";
+        wp_mail($admin_email, $subject, $body);
+    }
+
+    $webhook_url = get_option('souqna_dz_webhook_url', '');
+    $secret = get_option('souqna_dz_webhook_secret', '');
+    if (!$webhook_url || !$secret || !wp_http_validate_url($webhook_url) || strtolower((string) wp_parse_url($webhook_url, PHP_URL_SCHEME)) !== 'https') {
+        return;
+    }
+    $payload = array(
+        'event' => $event,
+        'timestamp' => gmdate('c'),
+        'site_url' => home_url('/'),
+        'ad' => $post_id ? array(
+            'id' => (int) $post_id,
+            'status' => sanitize_text_field((string) get_post_status($post_id)),
+            'edit_url' => admin_url('post.php?post=' . (int) $post_id . '&action=edit'),
+        ) : null,
+    );
+    $body = wp_json_encode($payload);
+    if (!is_string($body)) {
+        return;
+    }
+    $signature = 'sha256=' . hash_hmac('sha256', $body, $secret);
+    wp_safe_remote_post($webhook_url, array(
+        'method' => 'POST',
+        'timeout' => 3,
+        'blocking' => false,
+        'redirection' => 0,
+        'headers' => array(
+            'Content-Type' => 'application/json; charset=utf-8',
+            'X-Souqna-Event' => $event,
+            'X-Souqna-Signature' => $signature,
+            'X-Souqna-Delivery' => wp_generate_uuid4(),
+        ),
+        'body' => $body,
+        'data_format' => 'body',
+    ));
+}
+
+function souqna_dz_notify_status_change($new_status, $old_status, $post) {
+    if (!$post || $post->post_type !== 'souqna_ad' || $old_status !== 'pending') {
+        return;
+    }
+    if ($new_status === 'publish') {
+        souqna_dz_notify_event('ad.approved', $post->ID);
+    } elseif ($new_status === 'souqna_rejected') {
+        souqna_dz_notify_event('ad.rejected', $post->ID);
+    }
+}
+add_action('transition_post_status', 'souqna_dz_notify_status_change', 10, 3);
 
 function souqna_dz_resources() {
     return array(
