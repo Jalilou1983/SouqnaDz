@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Souqna DZ Marketplace
  * Description: سوق إعلانات جزائري مع أدلة رقمية وإحالات ومتابعة حالة الإعلان.
- * Version: 1.1.0
+ * Version: 1.1.1
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Text Domain: souqna-dz
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('SOUQNA_DZ_VERSION', '1.1.0');
+define('SOUQNA_DZ_VERSION', '1.1.1');
 define('SOUQNA_DZ_FILE', __FILE__);
 define('SOUQNA_DZ_DIR', plugin_dir_path(__FILE__));
 define('SOUQNA_DZ_URL', plugin_dir_url(__FILE__));
@@ -846,6 +846,31 @@ function souqna_dz_register_notification_settings_page() {
 }
 add_action('admin_menu', 'souqna_dz_register_notification_settings_page');
 
+
+function souqna_dz_review_guide_page() {
+    if (!current_user_can('edit_posts')) {
+        return;
+    }
+    echo '<div class="wrap"><h1>دليل مراجعة إعلانات سوقنا</h1>';
+    echo '<p>استخدم هذه القائمة قبل النشر. الموافقة تعني أن الإعلان راجعه المشرف وفق هذه الإرشادات؛ ولا تعني توثيق هوية البائع أو ضمان السلعة أو الصفقة.</p>';
+    echo '<h2>قائمة المراجعة</h2><ol>';
+    echo '<li><strong>العنوان والوصف:</strong> هل يصفان السلعة أو الخدمة بوضوح ومن دون ادعاءات مضللة أو معلومات شخصية غير لازمة؟</li>';
+    echo '<li><strong>السعر والتصنيف:</strong> هل السعر مفهوم، والقسم والولاية مناسبين لمحتوى الإعلان؟</li>';
+    echo '<li><strong>الاتصال والخصوصية:</strong> هل يبدو رقم الهاتف صالحاً، وهل وافق صاحبه على نشره؟ سيظهر للزوار بعد نشر الإعلان.</li>';
+    echo '<li><strong>الوسائط:</strong> هل الصور والفيديو ذات صلة، ويبدو أن المرسل يملك حق نشرها؟ ارفض المواد غير المناسبة أو المضللة.</li>';
+    echo '<li><strong>السلامة والمشروعية:</strong> لا تنشر محتوى احتيالياً أو محظوراً أو عروضاً تدّعي ضماناً غير مثبت. عند الشك، لا توافق قبل التحقق.</li>';
+    echo '</ol><h2>اتخاذ القرار</h2><ul>';
+    echo '<li>انشر الإعلان إذا كانت معلوماته واضحة ومناسبة، وحرّر حقول الإعلان عند الحاجة قبل النشر.</li>';
+    echo '<li>استخدم إجراء <strong>رفض الإعلان</strong> إذا كان المحتوى غير مناسب أو لا يمكن التحقق من صلاحية نشره.</li>';
+    echo '<li>لا تطلب أو تخزّن وثائق هوية في وصف الإعلان أو ملاحظاته. لا يعالج سوقنا المدفوعات أو التوصيل، ولا يضمن إتمام البيع.</li>';
+    echo '</ul><p><a class="button button-primary" href="' . esc_url(admin_url('edit.php?post_type=souqna_ad')) . '">فتح قائمة الإعلانات</a></p></div>';
+}
+
+function souqna_dz_register_review_guide_page() {
+    add_submenu_page('edit.php?post_type=souqna_ad', 'دليل مراجعة الإعلانات', 'دليل المراجعة', 'edit_posts', 'souqna-dz-review-guide', 'souqna_dz_review_guide_page');
+}
+add_action('admin_menu', 'souqna_dz_register_review_guide_page');
+
 function souqna_dz_save_notification_settings() {
     if (!current_user_can('manage_options')) {
         wp_die('غير مصرح.');
@@ -1021,6 +1046,13 @@ function souqna_dz_shortcode() {
               <article><span>03</span><h3>تابع الحالة</h3><p>بعد الإرسال، احتفظ برابط المتابعة. إذا تمت الموافقة، يظهر الإعلان في النتائج ويمكن للمهتم التواصل معك مباشرة.</p></article>
             </div>
             <div class="sq-seller-cta"><a class="sq-primary" href="#submit">ابدأ بإضافة إعلانك</a><p>سوقنا لا يعالج الدفع أو التوصيل؛ اتفق مع المشتري مباشرة وتحقق من تفاصيل الصفقة.</p></div>
+            <details class="sq-seller-guide"><summary>دليل سريع لكتابة إعلان واضح</summary><ul>
+              <li>اكتب عنواناً يذكر نوع السلعة أو الخدمة والموديل أو الحالة عند الحاجة.</li>
+              <li>صف الحالة بدقة، واكتب السعر بالدينار واختر القسم والولاية المطابقين.</li>
+              <li>أضف صوراً أو فيديو تملكها أو لديك إذن بنشرها؛ لا تضع معلومات خاصة في الوصف العام.</li>
+              <li>أدخل رقم اتصال صحيحاً، وتذكر أنه قد يظهر للزوار بعد الموافقة على الإعلان.</li>
+              <li>أرسل الإعلان للمراجعة واحتفظ برابط المتابعة؛ الموافقة لا تضمن البيع ولا تعني أن سوقنا تحقّق من هوية البائع.</li>
+            </ul></details>
           </div>
         </section>
         <section class="sq-digital" id="digital"><div class="sq-wrap"><span class="sq-overline">سوقنا | أدوات ومعرفة</span><h2>دليلك الرقمي، من أول فكرة حتى أول بيعة.</h2><p class="sq-section-intro">مقالات قصيرة وعملية تساعدك تختار أدواتك وتعرض منتجاتك بذكاء.</p><div class="sq-resource-grid"><?php foreach (souqna_dz_resources() as $resource) : ?><details class="sq-resource"><summary><span class="sq-resource-icon"><?php echo esc_html($resource['icon']); ?></span><small><?php echo esc_html($resource['category']); ?></small><strong><?php echo esc_html($resource['title']); ?></strong><span><?php echo esc_html($resource['text']); ?></span></summary></details><?php endforeach; ?></div><p class="sq-disclosure"><strong>شفافية قبل كل شيء.</strong> لا توجد هنا عروض موثقة حالياً. أي عرض أو رابط شراكة مستقبلي سيُراجع ويُوسم بوضوح.</p></div></section>
