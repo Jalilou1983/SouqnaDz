@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Souqna DZ Marketplace
  * Description: سوق إعلانات جزائري مع أدلة رقمية وإحالات ومتابعة حالة الإعلان.
- * Version: 1.0.9
+ * Version: 1.1.0
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Text Domain: souqna-dz
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('SOUQNA_DZ_VERSION', '1.0.9');
+define('SOUQNA_DZ_VERSION', '1.1.0');
 define('SOUQNA_DZ_FILE', __FILE__);
 define('SOUQNA_DZ_DIR', plugin_dir_path(__FILE__));
 define('SOUQNA_DZ_URL', plugin_dir_url(__FILE__));
@@ -985,12 +985,12 @@ function souqna_dz_shortcode() {
     ob_start();
     ?>
     <div class="souqna-page" dir="rtl" lang="ar" data-followup="<?php echo $followup ? '1' : '0'; ?>" data-token="<?php echo esc_attr($token); ?>" data-code="<?php echo esc_attr($code); ?>">
-      <header class="sq-header"><div class="sq-wrap sq-nav"><a class="sq-logo" href="<?php echo esc_url(home_url('/')); ?>"><span class="sq-mark">◈</span><span>سوقنا<small>SOUQNA DZ</small></span></a><nav aria-label="التنقل الرئيسي"><a href="#categories">التصنيفات</a><a href="#digital">الأدلة الرقمية</a><a href="#listings">الإعلانات</a><a href="#invite">ادعُ نشاطاً</a></nav><a class="sq-primary" href="#submit">＋ أضف إعلانك</a></div></header>
+      <header class="sq-header"><div class="sq-wrap sq-nav"><a class="sq-logo" href="<?php echo esc_url(home_url('/')); ?>"><span class="sq-mark">◈</span><span>سوقنا<small>SOUQNA DZ</small></span></a><nav aria-label="التنقل الرئيسي"><a href="#categories">التصنيفات</a><a href="#digital">الأدلة الرقمية</a><a href="#listings">الإعلانات</a><a href="#seller-funnel">للبائعين</a><a href="#invite">ادعُ نشاطاً</a></nav><a class="sq-primary" href="#submit">＋ أضف إعلانك</a></div></header>
       <main>
       <?php if ($followup) : ?>
         <section class="sq-followup sq-wrap"><span class="sq-overline">تحديثات إعلانك</span><h1>تابع حالة إعلانك</h1><p>يُراجع فريق سوقنا كل إعلان قبل نشره. احتفظ بهذه الصفحة للعودة إلى آخر تحديث.</p><div class="sq-status" aria-live="polite"><span id="sq-status-mark">…</span><div><strong id="sq-status-title">جارٍ التحقق…</strong><p id="sq-status-message">نجيبلك آخر تحديث.</p></div></div><section class="sq-referral" id="sq-referral" hidden><span class="sq-overline">ساعد بائعاً آخر</span><h2>شارك رابط الإحالة الخاص بك</h2><p>تظهر الإحصاءات بعد مراجعة الإعلانات المُحالة. لا توجد عمولات أو مكافآت آلية حالياً.</p><div class="sq-copy-row"><input id="sq-referral-link" readonly><button type="button" id="sq-copy">نسخ الرابط</button></div><div class="sq-stats"><div><b id="sq-total">—</b><span>الإجمالي</span></div><div><b id="sq-pending">—</b><span>قيد المراجعة</span></div><div><b id="sq-approved">—</b><span>منشور</span></div></div></section><div class="sq-follow-links"><a href="<?php echo esc_url(home_url('/')); ?>">العودة إلى سوقنا</a><a href="<?php echo esc_url(get_permalink()); ?>#submit">إرسال إعلان آخر</a></div></section>
       <?php else : ?>
-        <section class="sq-hero"><div class="sq-wrap sq-hero-inner"><div><span class="sq-overline">السوق الجزائري بين يديك</span><h1>كل واش تحتاج،<br><em>تلقاه في سوقنا.</em></h1><p>بيع، شري، واكتشف فرص قريبة ليك.<br>وتعلّم كيف تعرض منتجك وتختار أدواتك الرقمية.</p><a class="sq-primary" href="#listings">اكتشف سوقنا <span>←</span></a></div><div class="sq-hero-art" aria-hidden="true"><span>🚙</span><b>لقاها في سوقنا</b><small>من كل ولاية، لكل الجزائر</small><i>✦</i></div></div></section>
+        <section class="sq-hero"><div class="sq-wrap sq-hero-inner"><div><span class="sq-overline">السوق الجزائري بين يديك</span><h1>كل واش تحتاج،<br><em>تلقاه في سوقنا.</em></h1><p>بيع، شري، واكتشف فرص قريبة ليك.<br>وتعلّم كيف تعرض منتجك وتختار أدواتك الرقمية.</p><div class="sq-hero-actions"><a class="sq-primary" href="#listings">اكتشف الإعلانات <span>←</span></a><a class="sq-secondary" href="#seller-funnel">أضف إعلانك</a></div></div><div class="sq-hero-art" aria-hidden="true"><span>🚙</span><b>لقاها في سوقنا</b><small>من كل ولاية، لكل الجزائر</small><i>✦</i></div></div></section>
         <section class="sq-search sq-wrap"><form id="sq-search-form"><label>عن ماذا تبحث؟<input id="sq-query" type="search" placeholder="سيارة، هاتف، منزل..."></label><label>القسم<select id="sq-category-select"><option value="">كل الأقسام</option><?php foreach (souqna_dz_categories() as $category) : ?><option><?php echo esc_html($category); ?></option><?php endforeach; ?></select></label><label>الولاية<select id="sq-wilaya"><option value="">كل الولايات</option><?php foreach (souqna_dz_wilayas() as $wilaya) : ?><option><?php echo esc_html($wilaya); ?></option><?php endforeach; ?></select></label><button class="sq-primary" type="submit">ابحث الآن</button></form></section>
         <section class="sq-section sq-wrap" id="categories"><div class="sq-section-head"><div><span class="sq-overline">تصفح بكل سهولة</span><h2>واش راك تبحث؟</h2></div></div><div class="sq-category-grid" id="sq-category-grid"></div></section>
         <section class="sq-listings" id="listings"><div class="sq-wrap"><div class="sq-section-head"><div><span class="sq-overline">اكتشف سوقنا</span><h2>إعلانات قد تهمك</h2><p>إذا لم توجد إعلانات حقيقية بعد، نعرض أمثلة توضيحية موسومة بوضوح.</p></div><span id="sq-count" aria-live="polite"></span></div><div class="sq-filters" id="sq-filters"></div><div class="sq-listing-grid" id="sq-listings"></div><p id="sq-empty" class="sq-empty" hidden>ما لقيناش نتائج مطابقة. جرّب بحثاً آخر.</p></div></section>
@@ -1009,6 +1009,19 @@ function souqna_dz_shortcode() {
           </div>
           <h3>أسئلة شائعة عن سوقنا</h3>
           <div class="sq-seo-faq"><?php foreach (souqna_dz_seo_faqs() as $faq) : ?><details><summary><?php echo esc_html($faq['question']); ?></summary><p><?php echo esc_html($faq['answer']); ?></p></details><?php endforeach; ?></div>
+        </section>
+        <section class="sq-seller-funnel" id="seller-funnel">
+          <div class="sq-wrap">
+            <span class="sq-overline">مسار البائع في سوقنا</span>
+            <h2>ابدأ بإعلان واضح، وتابع مراجعته خطوة بخطوة</h2>
+            <p class="sq-seller-intro">أرسل معلومات سلعتك أو خدمتك، وحدد القسم والولاية ليسهل على الزوار البحث عنها. لا نعد بعدد مشاهدات أو بعملية بيع؛ فالنتيجة تعتمد على الإعلان واهتمام المشترين.</p>
+            <div class="sq-seller-steps">
+              <article><span>01</span><h3>جهّز التفاصيل</h3><p>اكتب عنواناً دقيقاً وسعراً ووصفاً صادقاً، واختر القسم والولاية الصحيحين. أضف صوراً تملكها أو لديك إذن باستخدامها.</p></article>
+              <article><span>02</span><h3>أرسل للمراجعة</h3><p>أكمل نموذج الإعلان وأكد حقك في نشر المحتوى ورقم الاتصال. يراجع مدير سوقنا الإعلان قبل ظهوره.</p></article>
+              <article><span>03</span><h3>تابع الحالة</h3><p>بعد الإرسال، احتفظ برابط المتابعة. إذا تمت الموافقة، يظهر الإعلان في النتائج ويمكن للمهتم التواصل معك مباشرة.</p></article>
+            </div>
+            <div class="sq-seller-cta"><a class="sq-primary" href="#submit">ابدأ بإضافة إعلانك</a><p>سوقنا لا يعالج الدفع أو التوصيل؛ اتفق مع المشتري مباشرة وتحقق من تفاصيل الصفقة.</p></div>
+          </div>
         </section>
         <section class="sq-digital" id="digital"><div class="sq-wrap"><span class="sq-overline">سوقنا | أدوات ومعرفة</span><h2>دليلك الرقمي، من أول فكرة حتى أول بيعة.</h2><p class="sq-section-intro">مقالات قصيرة وعملية تساعدك تختار أدواتك وتعرض منتجاتك بذكاء.</p><div class="sq-resource-grid"><?php foreach (souqna_dz_resources() as $resource) : ?><details class="sq-resource"><summary><span class="sq-resource-icon"><?php echo esc_html($resource['icon']); ?></span><small><?php echo esc_html($resource['category']); ?></small><strong><?php echo esc_html($resource['title']); ?></strong><span><?php echo esc_html($resource['text']); ?></span></summary></details><?php endforeach; ?></div><p class="sq-disclosure"><strong>شفافية قبل كل شيء.</strong> لا توجد هنا عروض موثقة حالياً. أي عرض أو رابط شراكة مستقبلي سيُراجع ويُوسم بوضوح.</p></div></section>
         <section class="sq-invite" id="invite"><div class="sq-wrap sq-invite-inner"><div><span class="sq-overline">كبر مجتمع سوقنا</span><h2>تعرف صاحب محل أو مقدم خدمة؟</h2><p>ابعث له دعوة يشارك نشاطه وإعلاناته مع ناس من ولايته.</p></div><div class="sq-invite-controls"><label>اسم النشاط (اختياري)<input id="sq-invite-name" type="text" maxlength="100" placeholder="مثال: محل الأناقة"></label><label>نوع النشاط<select id="sq-invite-type"><option value="محل أو متجر">محل أو متجر</option><option value="خدمة">مقدم خدمة</option></select></label><div class="sq-invite-actions"><button type="button" id="sq-invite-whatsapp">WhatsApp</button><button type="button" id="sq-invite-facebook">Facebook</button><button type="button" id="sq-invite-telegram">Telegram</button><button type="button" id="sq-invite-linkedin">LinkedIn</button><button type="button" id="sq-invite-instagram">Instagram (نسخ)</button><button type="button" id="sq-invite-share">مشاركة</button><button type="button" id="sq-invite-copy">نسخ الدعوة</button><a id="sq-invite-email" href="mailto:">البريد الإلكتروني</a></div><p id="sq-invite-status" role="status"></p><small>لن يرسل الموقع رسائل تلقائية أو يجمع بيانات المدعوين؛ اختر جهة الاتصال وأرسل الدعوة بنفسك.</small></div></div></section>
