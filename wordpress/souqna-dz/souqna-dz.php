@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Souqna DZ Marketplace
  * Description: سوق إعلانات جزائري مع أدلة رقمية وإحالات ومتابعة حالة الإعلان.
- * Version: 1.0.8
+ * Version: 1.0.9
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Text Domain: souqna-dz
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('SOUQNA_DZ_VERSION', '1.0.8');
+define('SOUQNA_DZ_VERSION', '1.0.9');
 define('SOUQNA_DZ_FILE', __FILE__);
 define('SOUQNA_DZ_DIR', plugin_dir_path(__FILE__));
 define('SOUQNA_DZ_URL', plugin_dir_url(__FILE__));
@@ -124,8 +124,8 @@ function souqna_dz_social_meta() {
     if (!souqna_dz_is_front_template()) {
         return;
     }
-    $title = 'سوقنا DZ | السوق الجزائري للإعلانات المحلية';
-    $description = 'اكتشف إعلانات السيارات والعقارات والهواتف والملابس والخدمات من مختلف ولايات الجزائر، أو أضف إعلانك إلى سوقنا.';
+    $title = 'سوقنا DZ | إعلانات محلية في الجزائر حسب الولاية والقسم';
+    $description = 'سوقنا DZ منصة إعلانات جزائرية للبحث حسب القسم والولاية. تصفح الإعلانات المنشورة أو أرسل إعلانك للمراجعة؛ النتائج تتغير حسب الإعلانات الموافق عليها.';
     $url = get_permalink(get_queried_object_id());
     $image = SOUQNA_DZ_URL . 'assets/souqna-social.png?ver=' . rawurlencode(SOUQNA_DZ_VERSION);
     echo '<meta property="og:locale" content="ar_DZ">' . "\n";
@@ -147,6 +147,49 @@ function souqna_dz_social_meta() {
     echo '<meta name="twitter:image" content="' . esc_url($image) . '">' . "\n";
 }
 add_action('wp_head', 'souqna_dz_social_meta', 1);
+
+
+function souqna_dz_seo_faqs() {
+    return array(
+        array(
+            'question' => 'كيف أجد إعلانات سيارات مستعملة في تلمسان؟',
+            'answer' => 'من قسم الإعلانات اختر «سيارات و مركبات» والولاية «تلمسان»، ثم ابحث في النتائج. تظهر الإعلانات بعد مراجعتها والموافقة عليها؛ وقد لا توجد نتيجة منشورة مطابقة في الوقت الحالي.',
+        ),
+        array(
+            'question' => 'كيف أنشر إعلاناً على سوقنا DZ؟',
+            'answer' => 'املأ نموذج أضف إعلانك بالعنوان والوصف والسعر والقسم والولاية ورقم الاتصال، وأكد أن لديك حق نشر المحتوى. يُرسل الإعلان للمراجعة ولا يظهر للزوار إلا بعد الموافقة.',
+        ),
+        array(
+            'question' => 'هل توجد إعلانات في كل ولاية جزائرية؟',
+            'answer' => 'يمكن اختيار الولايات الجزائرية من مرشح البحث، لكن توفر الإعلانات يتغير حسب ما يرسله البائعون وما تتم الموافقة عليه. اختيار الولاية لا يعني ضمان وجود إعلان فيها.',
+        ),
+        array(
+            'question' => 'هل يتم الدفع أو توصيل المنتجات عبر سوقنا؟',
+            'answer' => 'سوقنا يعرض معلومات الإعلانات ووسيلة التواصل التي يضعها البائع. لا يعالج الموقع المدفوعات أو التوصيل؛ تحقق من التفاصيل والسعر مباشرة مع البائع قبل إتمام أي اتفاق.',
+        ),
+    );
+}
+
+function souqna_dz_seo_schema() {
+    if (!souqna_dz_is_front_template() || (isset($_GET['souqna_followup']) && sanitize_text_field(wp_unslash($_GET['souqna_followup'])) === '1')) {
+        return;
+    }
+    $entities = array();
+    foreach (souqna_dz_seo_faqs() as $faq) {
+        $entities[] = array(
+            '@type' => 'Question',
+            'name' => $faq['question'],
+            'acceptedAnswer' => array('@type' => 'Answer', 'text' => $faq['answer']),
+        );
+    }
+    $schema = array(
+        '@context' => 'https://schema.org',
+        '@type' => 'FAQPage',
+        'mainEntity' => $entities,
+    );
+    echo '<script type="application/ld+json">' . wp_json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '</script>' . "\n";
+}
+add_action('wp_head', 'souqna_dz_seo_schema', 2);
 
 function souqna_dz_enqueue_assets() {
     if (!is_singular()) {
@@ -951,6 +994,22 @@ function souqna_dz_shortcode() {
         <section class="sq-search sq-wrap"><form id="sq-search-form"><label>عن ماذا تبحث؟<input id="sq-query" type="search" placeholder="سيارة، هاتف، منزل..."></label><label>القسم<select id="sq-category-select"><option value="">كل الأقسام</option><?php foreach (souqna_dz_categories() as $category) : ?><option><?php echo esc_html($category); ?></option><?php endforeach; ?></select></label><label>الولاية<select id="sq-wilaya"><option value="">كل الولايات</option><?php foreach (souqna_dz_wilayas() as $wilaya) : ?><option><?php echo esc_html($wilaya); ?></option><?php endforeach; ?></select></label><button class="sq-primary" type="submit">ابحث الآن</button></form></section>
         <section class="sq-section sq-wrap" id="categories"><div class="sq-section-head"><div><span class="sq-overline">تصفح بكل سهولة</span><h2>واش راك تبحث؟</h2></div></div><div class="sq-category-grid" id="sq-category-grid"></div></section>
         <section class="sq-listings" id="listings"><div class="sq-wrap"><div class="sq-section-head"><div><span class="sq-overline">اكتشف سوقنا</span><h2>إعلانات قد تهمك</h2><p>إذا لم توجد إعلانات حقيقية بعد، نعرض أمثلة توضيحية موسومة بوضوح.</p></div><span id="sq-count" aria-live="polite"></span></div><div class="sq-filters" id="sq-filters"></div><div class="sq-listing-grid" id="sq-listings"></div><p id="sq-empty" class="sq-empty" hidden>ما لقيناش نتائج مطابقة. جرّب بحثاً آخر.</p></div></section>
+        <section class="sq-seo-content sq-wrap" id="local-guide">
+          <span class="sq-overline">دليل البحث والنشر</span>
+          <h2>سوق إعلانات محلية في الجزائر حسب الولاية والقسم</h2>
+          <p>سوقنا DZ مساحة للبحث عن إعلانات السلع والخدمات المحلية في الجزائر، أو إرسال إعلان ليُراجع قبل نشره. استخدم مرشحي القسم والولاية للعثور على النتائج المنشورة المطابقة؛ القوائم أدناه توضح خيارات البحث ولا تعني أن إعلاناً متاحاً في كل قسم أو ولاية.</p>
+          <div class="sq-seo-quicklinks">
+            <a href="<?php echo esc_url(add_query_arg(array('sq_category' => 'سيارات و مركبات', 'sq_wilaya' => 'تلمسان'), get_permalink()) . '#listings'); ?>">ابحث عن سيارات في تلمسان</a>
+            <a href="<?php echo esc_url(add_query_arg(array('sq_category' => 'عقارات', 'sq_wilaya' => 'وهران'), get_permalink()) . '#listings'); ?>">ابحث عن عقارات في وهران</a>
+            <a href="<?php echo esc_url(add_query_arg(array('sq_category' => 'هواتف و أكسسوارات', 'sq_wilaya' => 'الجزائر'), get_permalink()) . '#listings'); ?>">ابحث عن هواتف في الجزائر</a>
+          </div>
+          <div class="sq-seo-columns">
+            <div><h3>الأقسام المتاحة للبحث</h3><p><?php echo esc_html(implode('، ', souqna_dz_categories())); ?></p></div>
+            <div><h3>ولايات البحث</h3><details><summary>عرض الولايات المدعومة</summary><p><?php echo esc_html(implode('، ', souqna_dz_wilayas())); ?></p></details></div>
+          </div>
+          <h3>أسئلة شائعة عن سوقنا</h3>
+          <div class="sq-seo-faq"><?php foreach (souqna_dz_seo_faqs() as $faq) : ?><details><summary><?php echo esc_html($faq['question']); ?></summary><p><?php echo esc_html($faq['answer']); ?></p></details><?php endforeach; ?></div>
+        </section>
         <section class="sq-digital" id="digital"><div class="sq-wrap"><span class="sq-overline">سوقنا | أدوات ومعرفة</span><h2>دليلك الرقمي، من أول فكرة حتى أول بيعة.</h2><p class="sq-section-intro">مقالات قصيرة وعملية تساعدك تختار أدواتك وتعرض منتجاتك بذكاء.</p><div class="sq-resource-grid"><?php foreach (souqna_dz_resources() as $resource) : ?><details class="sq-resource"><summary><span class="sq-resource-icon"><?php echo esc_html($resource['icon']); ?></span><small><?php echo esc_html($resource['category']); ?></small><strong><?php echo esc_html($resource['title']); ?></strong><span><?php echo esc_html($resource['text']); ?></span></summary></details><?php endforeach; ?></div><p class="sq-disclosure"><strong>شفافية قبل كل شيء.</strong> لا توجد هنا عروض موثقة حالياً. أي عرض أو رابط شراكة مستقبلي سيُراجع ويُوسم بوضوح.</p></div></section>
         <section class="sq-invite" id="invite"><div class="sq-wrap sq-invite-inner"><div><span class="sq-overline">كبر مجتمع سوقنا</span><h2>تعرف صاحب محل أو مقدم خدمة؟</h2><p>ابعث له دعوة يشارك نشاطه وإعلاناته مع ناس من ولايته.</p></div><div class="sq-invite-controls"><label>اسم النشاط (اختياري)<input id="sq-invite-name" type="text" maxlength="100" placeholder="مثال: محل الأناقة"></label><label>نوع النشاط<select id="sq-invite-type"><option value="محل أو متجر">محل أو متجر</option><option value="خدمة">مقدم خدمة</option></select></label><div class="sq-invite-actions"><button type="button" id="sq-invite-whatsapp">WhatsApp</button><button type="button" id="sq-invite-facebook">Facebook</button><button type="button" id="sq-invite-telegram">Telegram</button><button type="button" id="sq-invite-linkedin">LinkedIn</button><button type="button" id="sq-invite-instagram">Instagram (نسخ)</button><button type="button" id="sq-invite-share">مشاركة</button><button type="button" id="sq-invite-copy">نسخ الدعوة</button><a id="sq-invite-email" href="mailto:">البريد الإلكتروني</a></div><p id="sq-invite-status" role="status"></p><small>لن يرسل الموقع رسائل تلقائية أو يجمع بيانات المدعوين؛ اختر جهة الاتصال وأرسل الدعوة بنفسك.</small></div></div></section>
         <section class="sq-sell sq-wrap" id="submit"><div><span class="sq-overline">عندك حاجة للبيع؟</span><h2>إعلانك الجاي يبدأ من هنا.</h2><p>أرسل إعلانك للمراجعة، وبعد الموافقة يظهر في سوقنا.</p><form id="sq-ad-form" enctype="multipart/form-data"><label class="sq-trap" aria-hidden="true">اترك هذا الحقل فارغاً<input name="website" tabindex="-1" autocomplete="off"></label><label>عنوان الإعلان<input name="title" required minlength="4" maxlength="120"></label><label>الوصف<textarea name="description" rows="4" maxlength="3000"></textarea></label><div class="sq-form-row"><label>السعر بالدينار<input name="price" type="number" min="0" max="1000000000000" required></label><label>رقم الهاتف<input name="phone" required placeholder="0550123456"></label></div><div class="sq-form-row"><label>القسم<select name="category" required><?php foreach (souqna_dz_categories() as $item) : ?><option><?php echo esc_attr($item); ?></option><?php endforeach; ?></select></label><label>الولاية<select name="wilaya" required><?php foreach (souqna_dz_wilayas() as $item) : ?><option><?php echo esc_attr($item); ?></option><?php endforeach; ?></select></label></div><label>الصور (حتى 4 صور JPG أو PNG أو WebP، بحد 8MB للصورة)<input id="sq-images-input" type="file" name="images[]" accept="image/jpeg,image/png,image/webp" multiple></label><div id="sq-image-preview" class="sq-media-preview" aria-live="polite"></div><label>فيديو واحد MP4 أو WebM (حتى 25MB حسب حدود الاستضافة)<input id="sq-video-input" type="file" name="video" accept="video/mp4,video/webm"></label><div id="sq-video-preview" class="sq-media-preview" aria-live="polite"></div><label class="sq-consent"><input type="checkbox" name="consent" required><span>أؤكد أنني مالك المحتوى أو مخوّل بنشره، وأوافق على إرسال الإعلان ورقم الهاتف للمراجعة والنشر.</span></label><button class="sq-primary" type="submit">إرسال للمراجعة</button><p id="sq-form-message" role="status"></p><small class="sq-privacy">بعد الإرسال يظهر رابط آمن لمتابعة الحالة، ورابط الإحالة بعد الموافقة على الإعلان.</small></form></div></section>

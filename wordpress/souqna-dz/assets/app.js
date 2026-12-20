@@ -9,6 +9,13 @@
   let query = '';
   let wilaya = '';
   const $ = selector => root.querySelector(selector);
+  const initialParams = new URLSearchParams(location.search);
+  const initialCategory = initialParams.get('sq_category') || '';
+  const initialWilaya = initialParams.get('sq_wilaya') || '';
+  category = SouqnaDZ.categories.includes(initialCategory) ? initialCategory : '';
+  wilaya = SouqnaDZ.wilayas.includes(initialWilaya) ? initialWilaya : '';
+  if ($('#sq-category-select')) $('#sq-category-select').value = category;
+  if ($('#sq-wilaya')) $('#sq-wilaya').value = wilaya;
   const iconFor = name => ({'سيارات و مركبات':'🚗','عقارات':'🏡','قطع غيار':'⚙️','هواتف و أكسسوارات':'📱','إعلام آلي':'💻','أجهزة إلكترونية':'📺','ملابس و موضة':'👕','صحة و جمال':'💄','أثاث و منزل':'🛋️','تسلية و ترفيه':'🎮','رياضة':'⚽','عروض و طلبات العمل':'💼','معدات و مواد':'🧰','مواد غذائية':'🥬','سياحة و سفر':'✈️','خدمات':'🛠️','أخرى':'✨'}[name] || '✨');
 
   function renderCategories() {
